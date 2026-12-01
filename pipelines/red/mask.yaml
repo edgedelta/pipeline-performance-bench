@@ -52,7 +52,7 @@ nodes:
   type: http_input
   user_description: HTTP Source
   port: 7085
-  compression: uncompressed
+  compression: none
   parallel_worker_count: 256
   channel_size: 20000
   read_timeout: 1m0s
