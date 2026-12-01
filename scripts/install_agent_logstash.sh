@@ -22,6 +22,9 @@ curl -fLsS "${retry[@]}" "$url.sha512" -o "$work/$name.sha512"
 sudo rm -rf /opt/logstash
 sudo mkdir -p /opt/logstash /etc/logstash /var/lib/logstash
 sudo tar -xzf "$work/$name" -C /opt/logstash --strip-components=1
+# Logstash 9 refuses to run as root, so it gets its own system user.
+id logstash >/dev/null 2>&1 || sudo useradd --system --no-create-home --shell /usr/sbin/nologin logstash
+sudo chown -R logstash:logstash /opt/logstash /var/lib/logstash
 # Keep the stock JVM heap (1 GB) and pipeline settings: every agent runs its
 # defaults. Only the data path moves out of the install directory.
 sudo tee /etc/systemd/system/logstash.service >/dev/null <<'UNIT'
@@ -29,7 +32,9 @@ sudo tee /etc/systemd/system/logstash.service >/dev/null <<'UNIT'
 Description=Logstash pipeline benchmark
 After=network-online.target
 [Service]
-ExecStart=/opt/logstash/bin/logstash --path.data /var/lib/logstash -f /etc/logstash/logstash.conf
+User=logstash
+Group=logstash
+ExecStart=/opt/logstash/bin/logstash --path.data /var/lib/logstash --path.logs /var/lib/logstash/logs -f /etc/logstash/logstash.conf
 Restart=no
 LimitNOFILE=1048576
 TimeoutStopSec=120
@@ -38,4 +43,4 @@ WantedBy=multi-user.target
 UNIT
 sudo systemctl daemon-reload
 sudo systemctl stop logstash || true
-/opt/logstash/bin/logstash --version
+sudo -u logstash /opt/logstash/bin/logstash --version
