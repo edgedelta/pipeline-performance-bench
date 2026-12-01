@@ -31,6 +31,8 @@ def run_case(vendor, case, directory):
     source = ROOT / 'pipelines' / vendor / f'{case}.{extension}'
     production = directory / f'{vendor}-{case}-production.{extension}'
     production.write_text(source.read_text().replace('{S3_PLACEHOLDER}', 'pipeline-bench-validation'))
+    # The Logstash image runs as its own non-root user; TemporaryDirectory is 0700.
+    directory.chmod(0o755)
     common = ['--rm', '-v', f'{directory}:/test:ro', '-v', f'{ROOT}/pipelines/lookup-benchmark.csv:/tmp/lookup-benchmark.csv:ro', '-v', f'{ROOT}/pipelines/fluentbit/lookup.lua:/etc/fluent-bit/lookup.lua:ro', '-e', 'AWS_ACCESS_KEY_ID=validation', '-e', 'AWS_SECRET_ACCESS_KEY=validation', '-e', 'AWS_EC2_METADATA_DISABLED=true']
     if vendor == 'vector':
         validate = ['validate', '--skip-healthchecks', f'/test/{production.name}']
@@ -40,6 +42,9 @@ def run_case(vendor, case, directory):
         validate = ['--dry-run', '-c', f'/test/{production.name}']
     result = docker('run', *common, '--network', 'none', IMAGES[vendor], *validate, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
+    # Logstash exits 0 from --config.test_and_exit even when it finds no config at all.
+    if vendor == 'logstash':
+        assert 'Configuration OK' in result.stdout + result.stderr, result.stdout + result.stderr
     if vendor == 'vector':
         config = yaml.safe_load(production.read_text())
         config['sinks'] = {'console': {'type': 'console', 'inputs': config['sinks']['s3']['inputs'], 'encoding': {'codec': 'json'}}}
