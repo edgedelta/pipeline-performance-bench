@@ -5,7 +5,7 @@ export function fromTag(tag) {
   return `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`;
 }
 
-const VENDOR_KEYS = ["ed", "red", "bp", "otel", "cribl", "fluentd", "vector", "fluentbit"];
+const VENDOR_KEYS = ["ed", "red", "bp", "otel", "cribl", "fluentd", "vector", "fluentbit", "logstash"];
 
 export function validateRun(run) {
   if (!run || typeof run !== "object") throw new Error("run must be an object");
@@ -30,7 +30,7 @@ export function shortVersion(v) {
   return m ? m[0] : String(v);
 }
 
-const LADDER_AGENTS = { bindplane: "bp", edgedelta: "ed", red: "red", otelcol: "otel", cribl: "cribl", fluentd: "fluentd", vector: "vector", fluentbit: "fluentbit" };
+const LADDER_AGENTS = { bindplane: "bp", edgedelta: "ed", red: "red", otelcol: "otel", cribl: "cribl", fluentd: "fluentd", vector: "vector", fluentbit: "fluentbit", logstash: "logstash" };
 const LADDER_SCENARIOS = ["pass-through", "filter", "mask", "lookup"];
 const round = (x, d = 1) => (x == null ? null : Math.round(x * 10 ** d) / 10 ** d);
 

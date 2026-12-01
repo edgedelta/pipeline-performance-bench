@@ -79,7 +79,7 @@ update_s3_placeholder() {
 
   echo "Updating S3 placeholder with $S3_BUCKET"
   pushd "$runtime_dir/pipelines" > /dev/null
-  # .yaml: edgedelta/otelcol; .conf: fluentd. (cribl uses .json via its API.)
+  # .yaml: edgedelta/otelcol; .conf: fluentd/logstash. (cribl uses .json via its API.)
   if [[ "$OSTYPE" == "darwin"* ]]; then
     # macOS sed
     find . \( -name '*.yaml' -o -name '*.conf' \) -exec sed -i '' -e "s/{S3_PLACEHOLDER}/$S3_BUCKET/g" {} \;

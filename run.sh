@@ -12,7 +12,7 @@ cribl_benchmark=0
 
 # All pipeline cases and vendors the suite knows about, in canonical run order.
 ALL_CASES=("pass-through" "filter" "mask" "lookup")
-ALL_VENDORS=("edgedelta" "red" "cribl" "otelcol" "fluentd" "vector" "fluentbit" "bindplane")
+ALL_VENDORS=("edgedelta" "red" "cribl" "otelcol" "fluentd" "vector" "fluentbit" "bindplane" "logstash")
 
 # Selections default to everything (preserves the previous "run all" behaviour).
 SELECTED_CASES=("${ALL_CASES[@]}")
@@ -393,6 +393,16 @@ function run_fluentd_benchmark() {
   done
 }
 
+function run_logstash_benchmark() {
+  AGENT_ENV=$(resolve_agent_version logstash) run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_logstash.sh"
+  upload_folder_to_ec2_instance "$runtime_dir/pipelines/logstash"
+  for type in $(cases_for logstash); do
+    run_command_on_ec2_instance "sudo cp /home/ubuntu/logstash/$type.conf /etc/logstash/logstash.conf; sudo /opt/logstash/bin/logstash --path.data /tmp/logstash-config-test --config.test_and_exit -f /etc/logstash/logstash.conf"
+    for BENCHMARK_MODE in capacity; do
+      trigger_benchmark logstash "$type"
+    done
+  done
+}
 
 function run_vector_benchmark() {
   AGENT_ENV=$(resolve_agent_version vector) run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_vector.sh"
@@ -442,6 +452,7 @@ function generate_versions_csv() {
       fluentd) command='/opt/fluent/bin/fluentd --version' ;;
       vector) command='/usr/local/bin/vector --version' ;;
       fluentbit) command='/opt/fluent-bit/bin/fluent-bit --version' ;;
+      logstash) command='/opt/logstash/bin/logstash --version' ;;
     esac
     version=$(ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o StrictHostKeyChecking=no -i "$git_root/aws_resources/ec2-benchmark-key.pem" "ubuntu@$INSTANCE_IP" "$command" 2>/dev/null | head -1) || version=unknown
     version=${version//\"/\"\"}
@@ -478,5 +489,6 @@ maybe_run fluentd run_fluentd_benchmark
 maybe_run vector run_vector_benchmark
 maybe_run fluentbit run_fluentbit_benchmark
 maybe_run bindplane run_bindplane_benchmark
+maybe_run logstash run_logstash_benchmark
 download_benchmark_results
 generate_versions_csv

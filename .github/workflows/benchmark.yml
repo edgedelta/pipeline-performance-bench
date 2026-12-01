@@ -16,8 +16,8 @@ on:
         type: string
         default: ''
       vendors:
-        description: 'Log agents: edgedelta,red,cribl,otelcol,fluentd,vector,fluentbit,bindplane'
-        default: 'edgedelta,red,cribl,otelcol,fluentd,vector,fluentbit,bindplane'
+        description: 'Log agents: edgedelta,red,cribl,otelcol,fluentd,vector,fluentbit,bindplane,logstash'
+        default: 'edgedelta,red,cribl,otelcol,fluentd,vector,fluentbit,bindplane,logstash'
         required: true
       cases:
         description: 'Log cases: pass-through,filter,mask,lookup'
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v6
       - id: plan
         env:
-          VENDORS: ${{ inputs.vendors || 'edgedelta,red,cribl,otelcol,fluentd,vector,fluentbit,bindplane' }}
+          VENDORS: ${{ inputs.vendors || 'edgedelta,red,cribl,otelcol,fluentd,vector,fluentbit,bindplane,logstash' }}
           BENCHMARK_PROFILE: ${{ inputs.profile || 'full' }}
           CASES: ${{ inputs.cases || 'pass-through,filter,mask,lookup' }}
         run: |

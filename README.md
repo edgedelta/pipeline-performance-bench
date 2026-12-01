@@ -1,6 +1,6 @@
 # Pipeline performance bench
 
-A successor to [edgedelta/benchmark](https://github.com/edgedelta/benchmark). Compare HTTP log ingestion by Edge Delta's Go and Rust agents, Cribl, OpenTelemetry Collector, Fluentd, Vector (Datadog), Bindplane (Dynatrace), and Fluent Bit. Source provenance is recorded in [UPSTREAM.md](UPSTREAM.md).
+A successor to [edgedelta/benchmark](https://github.com/edgedelta/benchmark). Compare HTTP log ingestion by Edge Delta's Go and Rust agents, Cribl, OpenTelemetry Collector, Fluentd, Vector (Datadog), Bindplane (Dynatrace), Fluent Bit, and Logstash (Elastic). Source provenance is recorded in [UPSTREAM.md](UPSTREAM.md).
 
 Initial results: [20260914-083749](https://github.com/edgedelta/pipeline-performance-bench/releases/tag/20260914-083749) — seven agents, 26 measured scenarios, raw logs, recorded versions, source provenance, report, and checksums. The four Rust scenarios recorded HTTP errors; their measured values and error counts are shown explicitly and excluded from rankings.
 
@@ -16,8 +16,9 @@ The harness retains the EC2/S3 setup and now uses the Rust load generator for bo
 | `vector` | Vector (Datadog) | Yes | Yes | Yes | Yes |
 | `bindplane` | Bindplane (Dynatrace) | Yes | Yes | Yes | Yes |
 | `fluentbit` | Fluent Bit | Yes | Yes | N/A | Yes (Lua) |
+| `logstash` | Logstash (Elastic) | Yes | Yes | Yes | Yes (Ruby) |
 
-Fluentd and Fluent Bit are separate competitors. Unsupported cases are skipped and reported as `unsupported`, never as zero throughput. This suite does not implement Fluent Bit regex masking: its bundled Lua string patterns do not match the upstream regex workload. OpenTelemetry's inherited config has no CSV lookup processor.
+Fluentd and Fluent Bit are separate competitors. Logstash runs in the logs suite only: it has no native OTLP input, so it is not part of the metrics and traces benchmarks. Unsupported cases are skipped and reported as `unsupported`, never as zero throughput. This suite does not implement Fluent Bit regex masking: its bundled Lua string patterns do not match the upstream regex workload. OpenTelemetry's inherited config has no CSV lookup processor.
 
 ## Run
 
@@ -27,7 +28,7 @@ Prerequisites: Ubuntu 24.04 x86_64 with Rust 1.98.0 (or a matching prebuilt CI g
 ./run.sh --dry-run
 ./run.sh --dry-run --vendors vector,fluentbit,red --cases filter,lookup
 ./run.sh --vendors vector,fluentbit
-./run.sh --vendors edgedelta,red,cribl,otelcol,fluentd,vector,fluentbit,bindplane
+./run.sh --vendors edgedelta,red,cribl,otelcol,fluentd,vector,fluentbit,bindplane,logstash
 ```
 
 Lists accept commas or spaces. `passthrough` aliases `pass-through`. The script works from any working directory. A real run of all 30 supported scenarios takes several hours including installation/build time.
@@ -147,6 +148,7 @@ Each logs run installs fresh agents using these channels:
 | Bindplane (Dynatrace) | Latest stable Bindplane collector GitHub release, checksum verified |
 | Fluent Bit | Latest package in the vendor's Ubuntu repository |
 | Fluentd | Latest fluent-package generation, then latest stable Fluentd gem |
+| Logstash (Elastic) | Latest stable GitHub release; Elastic tarball with bundled JDK, checksum verified |
 | OpenTelemetry Collector | Latest stable contrib GitHub release |
 | Cribl | Current installer supplied by the configured Cribl Cloud workspace |
 

@@ -35,6 +35,9 @@ elif [[ "$app" == "fluentbit" ]]; then
 elif [[ "$app" == "fluentd" ]]; then
   service="fluentd.service"
   port=3085
+elif [[ "$app" == "logstash" ]]; then
+  service="logstash.service"
+  port=1085
 else
   echo "Invalid app"
   exit 1
