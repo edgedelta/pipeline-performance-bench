@@ -35,6 +35,8 @@ elif [[ $url == *api.github.com/repos/observIQ* ]]; then
   printf '%s' '{"tag_name":"v1.110.1"}'
 elif [[ $url == *api.github.com/repos/open-telemetry* ]]; then
   printf '%s' '{"tag_name":"v0.141.0"}'
+elif [[ $url == *api.github.com/repos/elastic/logstash* ]]; then
+  printf '%s' '[{"tag_name":"v8.19.26","draft":false,"prerelease":false},{"tag_name":"v9.5.7","draft":false,"prerelease":false},{"tag_name":"v9.6.0-rc1","draft":false,"prerelease":true},{"tag_name":"v9.4.10","draft":false,"prerelease":false}]'
 elif [[ $url == *api.github.com/repos/fluent* ]]; then
   printf '%s' '{"tag_name":"v6.0.5"}'
 elif [[ -n $out ]]; then
@@ -47,6 +49,7 @@ VENDORS = {
     'otelcol': ('OTELCOL_VERSION', '0.141.0', 'releases/download/v0.141.0/otelcol-contrib_0.141.0_linux_amd64.deb'),
     'bindplane': ('BINDPLANE_VERSION', 'v1.110.1', 'releases/download/v1.110.1/observiq-otel-collector_v1.110.1_linux_amd64.deb'),
     'fluentd': ('FLUENT_PACKAGE_VERSION', '6.0.5', 'install-ubuntu-noble-fluent-package6-lts.sh'),
+    'logstash': ('LOGSTASH_VERSION', '9.5.7', 'https://artifacts.elastic.co/downloads/logstash/logstash-9.5.7-linux-x86_64.tar.gz'),
 }
 
 
@@ -57,7 +60,7 @@ class InstallScriptTest(unittest.TestCase):
             tmp = Path(tmp)
             stubs = tmp / 'bin'; stubs.mkdir()
             (stubs / 'curl').write_text(CURL_STUB)
-            for name in ['sudo', 'sh', 'tar', 'dpkg', 'systemctl', 'sha256sum', 'install']:
+            for name in ['sudo', 'sh', 'tar', 'dpkg', 'systemctl', 'sha256sum', 'sha512sum', 'install']:
                 (stubs / name).write_text('#!/usr/bin/env bash\ncat >/dev/null 2>&1 || true\nexit 0\n')
             for p in stubs.iterdir():
                 p.chmod(0o755)
