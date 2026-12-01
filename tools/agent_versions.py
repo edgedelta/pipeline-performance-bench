@@ -30,12 +30,17 @@ def _latest_tag(endpoint, pattern, strip_v):
     return endpoint, pick
 
 
-def _vector(data):
-    stable = [r['tag_name'][1:] for r in data
-              if not r['draft'] and not r['prerelease'] and V_SEMVER.fullmatch(r['tag_name'])]
-    if not stable:
-        raise ValueError('No stable Vector release found')
-    return max(stable, key=lambda v: tuple(int(p) for p in v.split('.')))
+def _highest_stable(name):
+    def pick(data):
+        stable = [r['tag_name'][1:] for r in data
+                  if not r['draft'] and not r['prerelease'] and V_SEMVER.fullmatch(r['tag_name'])]
+        if not stable:
+            raise ValueError(f'No stable {name} release found')
+        return max(stable, key=lambda v: tuple(int(p) for p in v.split('.')))
+    return pick
+
+
+_vector = _highest_stable('Vector')
 
 
 VENDORS = {
@@ -47,6 +52,9 @@ VENDORS = {
                   *_latest_tag('repos/observIQ/bindplane-otel-collector/releases/latest', V_SEMVER, False)),
     'fluentd': ('FLUENT_PACKAGE_VERSION',
                 *_latest_tag('repos/fluent/fluent-package-builder/releases/latest', V_SEMVER, True)),
+    # Elastic publishes 8.x and older 9.x patches after the newest line, so the
+    # most recent release is not always the highest version.
+    'logstash': ('LOGSTASH_VERSION', 'repos/elastic/logstash/releases?per_page=100', _highest_stable('Logstash')),
 }
 
 

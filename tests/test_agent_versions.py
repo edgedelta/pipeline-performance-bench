@@ -33,6 +33,18 @@ class AgentVersionResolutionTest(unittest.TestCase):
         self.assertEqual(calls[0][0], 'api')
         self.assertIn('repos/vectordotdev/vector/releases?per_page=100', calls[0])
 
+    def test_logstash_picks_the_highest_stable_line_not_the_latest_published(self):
+        # Elastic publishes 8.x and older 9.x patches after the newest 9.x.
+        releases = [
+            {'tag_name': 'v8.19.26', 'draft': False, 'prerelease': False},
+            {'tag_name': 'v9.4.10', 'draft': False, 'prerelease': False},
+            {'tag_name': 'v9.6.0-rc1', 'draft': False, 'prerelease': True},
+            {'tag_name': 'v9.5.7', 'draft': False, 'prerelease': False},
+        ]
+        calls, gh = recorder(json.dumps(releases))
+        self.assertEqual(agent_versions.resolve('logstash', gh), ('LOGSTASH_VERSION', '9.5.7'))
+        self.assertIn('repos/elastic/logstash/releases?per_page=100', calls[0])
+
     def test_otelcol_and_fluentd_strip_the_v_prefix(self):
         calls, gh = recorder(json.dumps({'tag_name': 'v0.141.0'}))
         self.assertEqual(agent_versions.resolve('otelcol', gh), ('OTELCOL_VERSION', '0.141.0'))
