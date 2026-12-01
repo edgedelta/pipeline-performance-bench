@@ -397,7 +397,7 @@ function run_logstash_benchmark() {
   AGENT_ENV=$(resolve_agent_version logstash) run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_logstash.sh"
   upload_folder_to_ec2_instance "$runtime_dir/pipelines/logstash"
   for type in $(cases_for logstash); do
-    run_command_on_ec2_instance "sudo cp /home/ubuntu/logstash/$type.conf /etc/logstash/logstash.conf; sudo -u logstash /opt/logstash/bin/logstash --path.data /tmp/logstash-config-test --config.test_and_exit -f /etc/logstash/logstash.conf"
+    run_command_on_ec2_instance "sudo cp /home/ubuntu/logstash/$type.conf /etc/logstash/logstash.conf; sudo -u logstash /opt/logstash/bin/logstash --path.data /tmp/logstash-config-test --path.logs /tmp/logstash-config-test/logs --config.test_and_exit -f /etc/logstash/logstash.conf"
     for BENCHMARK_MODE in capacity; do
       trigger_benchmark logstash "$type"
     done

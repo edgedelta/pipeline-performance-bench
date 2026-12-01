@@ -34,7 +34,7 @@ After=network-online.target
 [Service]
 User=logstash
 Group=logstash
-ExecStart=/opt/logstash/bin/logstash --path.data /var/lib/logstash -f /etc/logstash/logstash.conf
+ExecStart=/opt/logstash/bin/logstash --path.data /var/lib/logstash --path.logs /var/lib/logstash/logs -f /etc/logstash/logstash.conf
 Restart=no
 LimitNOFILE=1048576
 TimeoutStopSec=120
