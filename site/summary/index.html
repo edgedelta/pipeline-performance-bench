@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pipeline Performance Benchmarks · Summary</title>
+<style>
+*{box-sizing:border-box}a{color:#2563eb;text-decoration:none}a:hover{text-decoration:underline}a[aria-current]{color:#17202c;font-weight:600}body{margin:0;background:#f2f4f6;color:#17202c;font:15px system-ui,-apple-system,sans-serif}
+main{max-width:1180px;margin:36px auto;padding:0 28px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:18px}
+h1{font-size:28px;letter-spacing:-.8px;margin:6px 0 0}.eyebrow{text-transform:uppercase;font-size:11px;letter-spacing:1.8px;color:#687588;font-weight:650}
+.sub{color:#667181;font-size:13px;margin:6px 0 0}
+.card{background:#fff;border:1px solid #dfe4ea;border-radius:14px;margin:14px 0;padding:20px 26px 16px;display:grid;grid-template-columns:270px minmax(0,1fr);gap:34px;align-items:center}
+.hero .sig{font:600 12px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:1.4px;text-transform:uppercase;color:#687588;display:flex;gap:8px;align-items:center}
+.hero select{font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;border:0;border-bottom:1px dashed #b7c0cb;background:transparent;padding:0 2px;cursor:pointer}
+.big{font-size:52px;font-weight:600;letter-spacing:-2px;line-height:1;margin:16px 0 4px;color:#007a39}
+.unit{color:#4b5664;font-size:14px}
+.claim{margin-top:14px;font-size:15px;line-height:1.45;color:#17202c}.claim b{color:#007a39}
+table{width:100%;border-collapse:collapse}td{padding:6px 0;font-size:14px;vertical-align:middle}
+td.n{width:205px;white-space:nowrap;padding-right:14px}td.n small{display:block;color:#8a94a0;font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
+td.b{width:auto}.bar{height:18px;border-radius:3px;background:#b9c1cb;min-width:2px}.ed .bar{background:#00a44e}.edgo .bar{background:#6cc497}
+td.v{width:96px;text-align:right;font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;padding-left:14px}
+td.x{width:92px;text-align:right;font:600 13px ui-monospace,Menlo,monospace;color:#007a39}
+tr.ed td.n{font-weight:650}tr.na td{color:#97a0ab}tr.na td.v{font-weight:400;font-size:12px}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:1.2px;color:#8a94a0;font-weight:600;text-align:right;padding:0 0 6px}th:first-child{text-align:left}
+.foot{color:#7a8592;font-size:11.5px;line-height:1.6;margin-top:10px}
+@media(max-width:850px){main{padding:0 16px}.card{grid-template-columns:1fr;gap:16px}td.n{width:140px}td.x{width:60px}.big{font-size:40px}}
+</style>
+<main>
+<nav aria-label="Benchmark pages" style="display:flex;gap:20px;margin-bottom:18px"><a href="../logs/">Logs</a><a href="../metrics/">Metrics</a><a href="../traces/">Traces</a><a href="../ladder/">Ladder</a><a href="./" aria-current="page">Summary</a></nav>
+<div class="top"><div><div class="eyebrow">Edge Delta · pipeline performance benchmarks</div><h1>Throughput per CPU core</h1><p class="sub">Highest sustained throughput per CPU core across each signal’s load ladder. Higher is better.</p></div></div>
+<div id="cards"></div>
+<div class="foot" id="foot"></div>
+</main>
+<script>
+const DATA=__DATA__;
+const NAMES={red:'Edge Delta (Rust)',ed:'Edge Delta (Go)',vector:'Vector (Datadog)',bp:'Bindplane (Dynatrace)',fluentbit:'Fluent Bit',otel:'OpenTelemetry Collector',fluentd:'Fluentd',cribl:'Cribl'};
+const ALIAS={otel:'otelcol',bp:'bindplane',red:'red'};
+const LABEL={'pass-through':'Pass-Through',filter:'Filter',mask:'Mask',lookup:'Lookup',aggregate:'Aggregate',rollup:'Rollup',combined:'Combined',sample:'Sample',tail:'Tail'};
+const UNIT={logs:'logs',metrics:'data points',traces:'spans'};
+const pick={logs:'Pass-Through',metrics:'combined',traces:'tail'};
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const q=new URLSearchParams(location.search);for(const s in pick)if(q.get(s))pick[s]=q.get(s);
+
+// Best per-core efficiency per vendor: max over rungs that sustained the offered load.
+// If a vendor sustained none, fall back to its best measured rung and flag it.
+function best(signal,scenario){
+ const d=DATA[signal],out={};
+ if(signal==='logs'){
+  const si=d.scenarios.indexOf(scenario);
+  for(const v of Object.keys(NAMES)){
+   const cells=(d.ladder.agents[v]||[])[si]||[];
+   const m=cells.filter(c=>c&&Number.isFinite(c.lpc));
+   const ok=m.filter(c=>c.s==='ok');
+   if(ok.length)out[v]={value:Math.max(...ok.map(c=>c.lpc)),ok:true};
+   else if(m.length)out[v]={value:Math.max(...m.map(c=>c.lpc)),ok:false};
+   else out[v]={value:null,status:cells.some(c=>c&&c.s==='unsupported')?'Not supported':'Not measured'};
+  }
+  return out;
+ }
+ for(const [v,a] of Object.entries(ALIAS)){
+  const rows=d.rows.filter(r=>r.vendor===a&&r.scenario===scenario&&r.operation_verified&&(r.delivery_verified||r.sampling_verified)&&r.output_batch_verified!==false);
+  const eff=r=>r.load.achieved_rps*r.batch/(r.through_delivery.cpu_seconds/(signal==='traces'?r.load.seconds:r.input_window.elapsed_seconds));
+  const ok=rows.filter(r=>r.status==='measured');
+  if(ok.length)out[v]={value:Math.max(...ok.map(eff)),ok:true};
+  else if(rows.length)out[v]={value:Math.max(...rows.map(eff)),ok:false};
+  else out[v]={value:null,status:'Not measured'};
+ }
+ return out;
+}
+function version(signal,v){const vs=DATA[signal].versions||{};return vs[signal==='logs'?v:ALIAS[v]]||''}
+function card(signal){
+ const d=DATA[signal],sc=pick[signal],b=best(signal,sc),ours=b.red.value;
+ const rivals=Object.entries(b).filter(([k,x])=>k!=='red'&&k!=='ed'&&x.value);
+ const next=rivals.sort((a,c)=>c[1].value-a[1].value)[0];
+ const order=Object.entries(b).sort((a,c)=>(c[1].value||-1)-(a[1].value||-1));
+ const max=Math.max(...order.map(([,x])=>x.value||0));
+ const rows=order.map(([k,x])=>{
+  const cls=k==='red'?'ed':k==='ed'?'edgo':'';
+  if(!x.value)return `<tr class="na"><td class="n">${NAMES[k]}</td><td class="b"></td><td class="v">${x.status}</td><td class="x"></td></tr>`;
+  const mult=(k==='red'||k==='ed')?'':`${(ours/x.value).toFixed(1)}×`;
+  return `<tr class="${cls}"><td class="n">${NAMES[k]}<small>${version(signal,k)}</small></td><td class="b"><div class="bar" style="width:${(x.value/max*100).toFixed(1)}%"></div></td><td class="v">${fmt(x.value)}${x.ok?'':'†'}</td><td class="x">${mult}</td></tr>`;
+ }).join('');
+ const opts=d.scenarios.map(s=>`<option value="${s}" ${s===sc?'selected':''}>${LABEL[s]||s}</option>`).join('');
+ return `<section class="card"><div class="hero"><div class="sig">${signal} · <select data-signal="${signal}" aria-label="${signal} scenario">${opts}</select></div>
+  <div class="big">${fmt(ours)}</div><div class="unit">${UNIT[signal]}/sec per CPU core</div>
+  <div class="claim">Edge Delta processes <b>${(ours/next[1].value).toFixed(1)}×</b> more ${UNIT[signal]} per core than the next vendor, ${NAMES[next[0]]}.</div></div>
+  <table><tr><th>Agent</th><th></th><th>Per core</th><th>ED lead</th></tr>${rows}</table></section>`;
+}
+function render(){
+ document.getElementById('cards').innerHTML=['logs','metrics','traces'].map(card).join('');
+ document.querySelectorAll('select[data-signal]').forEach(s=>s.onchange=()=>{pick[s.dataset.signal]=s.value;render()});
+ const m=DATA.metrics,t=DATA.traces;
+ document.getElementById('foot').innerHTML=`Logs: run ${DATA.logs.runId} (${DATA.logs.date}), ladder ${DATA.logs.ladder.targets.map(x=>x/1000+'k').join(' / ')} logs/s. Metrics: ${(m.measured_at||m.measured_date).slice(0,10)}, ladder ${m.rates.join(' / ')} req/s × ${m.batch} points. Traces: ${(t.measured_at||t.measured_date).slice(0,10)}, ladder ${t.rates.join(' / ')} req/s × ${t.batch} spans. Each value is the vendor’s best rung that sustained the offered load. † Did not sustain any offered load; best measured rung shown. Metrics and traces compare Edge Delta (Rust), OpenTelemetry Collector and Bindplane only.`;
+}
+render();
+</script></html>
