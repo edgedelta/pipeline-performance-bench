@@ -1,34 +1,31 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pipeline Performance Benchmarks · Summary</title>
+<script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/benchmark.css">
 <style>
-*{box-sizing:border-box}a{color:#2563eb;text-decoration:none}a:hover{text-decoration:underline}a[aria-current]{color:#17202c;font-weight:600}body{margin:0;background:#f2f4f6;color:#17202c;font:15px system-ui,-apple-system,sans-serif}
-main{max-width:1180px;margin:36px auto;padding:0 28px}
-.top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:18px}
-h1{font-size:28px;letter-spacing:-.8px;margin:6px 0 0}.eyebrow{text-transform:uppercase;font-size:11px;letter-spacing:1.8px;color:#687588;font-weight:650}
-.sub{color:#667181;font-size:13px;margin:6px 0 0}
-.card{background:#fff;border:1px solid #dfe4ea;border-radius:14px;margin:14px 0;padding:20px 26px 16px;display:grid;grid-template-columns:270px minmax(0,1fr);gap:34px;align-items:center}
-.hero .sig{font:600 12px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:1.4px;text-transform:uppercase;color:#687588;display:flex;gap:8px;align-items:center}
-.hero select{font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;border:0;border-bottom:1px dashed #b7c0cb;background:transparent;padding:0 2px;cursor:pointer}
-.big{font-size:52px;font-weight:600;letter-spacing:-2px;line-height:1;margin:16px 0 4px;color:#007a39}
-.unit{color:#4b5664;font-size:14px}
-.claim{margin-top:14px;font-size:15px;line-height:1.45;color:#17202c}.claim b{color:#007a39}
-table{width:100%;border-collapse:collapse}td{padding:6px 0;font-size:14px;vertical-align:middle}
-td.n{width:205px;white-space:nowrap;padding-right:14px}td.n small{display:block;color:#8a94a0;font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
-td.b{width:auto}.bar{height:18px;border-radius:3px;background:#b9c1cb;min-width:2px}.ed .bar{background:#00a44e}.edgo .bar{background:#6cc497}
-td.v{width:96px;text-align:right;font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;padding-left:14px}
-td.x{width:92px;text-align:right;font:600 13px ui-monospace,Menlo,monospace;color:#007a39}
-tr.ed td.n{font-weight:650}tr.na td{color:#97a0ab}tr.na td.v{font-weight:400;font-size:12px}
-th{font-size:10.5px;text-transform:uppercase;letter-spacing:1.2px;color:#8a94a0;font-weight:600;text-align:right;padding:0 0 6px}th:first-child{text-align:left}
-.has-tip{position:relative;cursor:help;border-bottom:1px dotted #8a94a0;outline:none}
-.tip{display:none;position:absolute;right:0;bottom:calc(100% + 8px);z-index:5;width:270px;text-align:left;white-space:normal;background:#1f2329;color:#e8ebef;border:1px solid #3a414b;border-radius:8px;padding:10px 12px;font:400 12.5px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.18)}
-.tip b{display:block;color:#fff;font-weight:600;margin-bottom:4px}
-.tip dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0 0;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}.tip dt{color:#a7b0bb}.tip dd{margin:0;text-align:right;color:#fff}
+*{box-sizing:border-box}
+header small{text-transform:uppercase}
+.sub{color:var(--muted);font-size:15px;margin:6px 0 0}
+main .card{background:var(--inner);border:1px solid var(--line);border-radius:14px;margin:20px 0;padding:22px 28px 18px;display:grid;grid-template-columns:270px minmax(0,1fr);gap:34px;align-items:center}
+.hero .sig{font:600 12px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:center}
+.hero select{font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;border:0;border-bottom:1px dashed var(--faint);border-radius:0;background:transparent;padding:0 2px;cursor:pointer}.hero select option{background:var(--surface);text-transform:none}
+.big{font-size:52px;font-weight:600;letter-spacing:-2px;line-height:1;margin:16px 0 4px;color:var(--accent)}
+.unit{color:var(--muted);font-size:14px}
+.claim{margin-top:14px;font-size:15px;line-height:1.45;color:var(--text-2)}.claim b{color:var(--accent)}
+table{width:100%;border-collapse:collapse}td{padding:6px 0;font-size:14px;vertical-align:middle;color:var(--text-2)}
+td.n{width:205px;white-space:nowrap;padding-right:14px}td.n small{display:block;color:var(--faint);font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
+td.b{width:auto}.bar{height:18px;border-radius:3px;background:var(--bar-rival);min-width:2px}.ed .bar{background:#00DA63}.edgo .bar{background:#3B82F6}
+td.v{width:96px;text-align:right;font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;padding-left:14px;color:var(--strong)}
+td.x{width:92px;text-align:right;font:600 13px ui-monospace,Menlo,monospace;color:var(--accent)}
+tr.ed td.n{font-weight:650;color:var(--strong)}tr.na td{color:var(--faint)}tr.na td.v{font-weight:400;font-size:12px;color:var(--faint)}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:1.2px;color:var(--faint);font-weight:600;text-align:right;padding:0 0 6px}th:first-child{text-align:left}
+.has-tip{position:relative;cursor:help;border-bottom:1px dotted var(--faint);outline:none}
+.tip{display:none;position:absolute;right:0;bottom:calc(100% + 8px);z-index:5;width:270px;text-align:left;white-space:normal;background:var(--surface-2);color:var(--text);border:1px solid var(--line-2);border-radius:8px;padding:10px 12px;font:400 12.5px/1.4 system-ui,-apple-system,sans-serif;box-shadow:var(--shadow)}
+.tip b{display:block;color:var(--strong);font-weight:600;margin-bottom:4px}
+.tip dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0 0;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}.tip dt{color:var(--muted)}.tip dd{margin:0;text-align:right;color:var(--strong)}
 .has-tip:hover .tip,.has-tip:focus .tip{display:block}
-.foot{color:#7a8592;font-size:11.5px;line-height:1.6;margin-top:10px}
-@media(max-width:850px){main{padding:0 16px}.card{grid-template-columns:1fr;gap:16px}td.n{width:140px}td.x{width:60px}.big{font-size:40px}}
+.foot{border-top:1px solid var(--line);margin-top:28px;padding-top:20px;color:var(--muted);font-size:13px;line-height:1.7}
+@media(max-width:850px){main .card{grid-template-columns:1fr;gap:16px}td.n{width:140px}td.x{width:60px}.big{font-size:40px}}
 </style>
-<main>
-<nav aria-label="Benchmark pages" style="display:flex;gap:20px;margin-bottom:18px"><a href="../logs/">Logs</a><a href="../metrics/">Metrics</a><a href="../traces/">Traces</a><a href="../ladder/">Ladder</a><a href="./" aria-current="page">Summary</a></nav>
-<div class="top"><div><div class="eyebrow">Edge Delta · pipeline performance benchmarks</div><h1>Throughput per CPU core</h1><p class="sub">Throughput per CPU core, counted only where the agent used at least one full core. Higher is better.</p></div></div>
+<main><nav class="signal-nav" aria-label="Telemetry signal"><a href="../logs/">Logs</a><a href="../metrics/">Metrics</a><a href="../traces/">Traces</a><a href="../ladder/">Ladder</a><a href="../summary/" aria-current="page">Summary</a></nav><header><div><small>Summary · benchmark results</small><h1>Throughput per CPU core</h1><p class="sub">Throughput per CPU core, counted only where the agent used at least one full core. Higher is better.</p></div></header>
 <div id="cards"></div>
 <div class="foot" id="foot"></div>
 </main>
