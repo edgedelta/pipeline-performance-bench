@@ -18,12 +18,17 @@ td.v{width:96px;text-align:right;font:600 14px ui-monospace,SFMono-Regular,Menlo
 td.x{width:92px;text-align:right;font:600 13px ui-monospace,Menlo,monospace;color:#007a39}
 tr.ed td.n{font-weight:650}tr.na td{color:#97a0ab}tr.na td.v{font-weight:400;font-size:12px}
 th{font-size:10.5px;text-transform:uppercase;letter-spacing:1.2px;color:#8a94a0;font-weight:600;text-align:right;padding:0 0 6px}th:first-child{text-align:left}
+.has-tip{position:relative;cursor:help;border-bottom:1px dotted #8a94a0;outline:none}
+.tip{display:none;position:absolute;right:0;bottom:calc(100% + 8px);z-index:5;width:270px;text-align:left;white-space:normal;background:#1f2329;color:#e8ebef;border:1px solid #3a414b;border-radius:8px;padding:10px 12px;font:400 12.5px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.tip b{display:block;color:#fff;font-weight:600;margin-bottom:4px}
+.tip dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0 0;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}.tip dt{color:#a7b0bb}.tip dd{margin:0;text-align:right;color:#fff}
+.has-tip:hover .tip,.has-tip:focus .tip{display:block}
 .foot{color:#7a8592;font-size:11.5px;line-height:1.6;margin-top:10px}
 @media(max-width:850px){main{padding:0 16px}.card{grid-template-columns:1fr;gap:16px}td.n{width:140px}td.x{width:60px}.big{font-size:40px}}
 </style>
 <main>
 <nav aria-label="Benchmark pages" style="display:flex;gap:20px;margin-bottom:18px"><a href="../logs/">Logs</a><a href="../metrics/">Metrics</a><a href="../traces/">Traces</a><a href="../ladder/">Ladder</a><a href="./" aria-current="page">Summary</a></nav>
-<div class="top"><div><div class="eyebrow">Edge Delta · pipeline performance benchmarks</div><h1>Throughput per CPU core</h1><p class="sub">Highest sustained throughput per CPU core across each signal’s load ladder. Higher is better.</p></div></div>
+<div class="top"><div><div class="eyebrow">Edge Delta · pipeline performance benchmarks</div><h1>Throughput per CPU core</h1><p class="sub">Throughput per CPU core, counted only where the agent used at least one full core. Higher is better.</p></div></div>
 <div id="cards"></div>
 <div class="foot" id="foot"></div>
 </main>
@@ -37,31 +42,46 @@ const pick={logs:'Pass-Through',metrics:'combined',traces:'tail'};
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const q=new URLSearchParams(location.search);for(const s in pick)if(q.get(s))pick[s]=q.get(s);
 
-// Best per-core efficiency per vendor: max over rungs that sustained the offered load.
-// If a vendor sustained none, fall back to its best measured rung and flag it.
+// Per-core claims only count where the agent actually used a full CPU core.
+// A rung at 0.2 cores says nothing about what a whole core delivers: agents that
+// cannot scale past one core would get credit for capacity they never showed.
+// 1. best rung that sustained the load on >= 1 core;
+// 2. else best rung on >= 1 core that fell short ("short");
+// 3. else the ladder never pushed it to a full core: its highest sustained rung ("unreached").
+function choose(ms){
+ const byValue=xs=>xs.reduce((a,c)=>c.value>a.value?c:a);
+ const full=ms.filter(m=>m.cores>=1),okFull=full.filter(m=>m.ok),ok=ms.filter(m=>m.ok);
+ if(okFull.length)return {...byValue(okFull),mark:''};
+ if(full.length)return {...byValue(full),mark:'short'};
+ if(ok.length)return {...ok[ok.length-1],mark:'unreached'};
+ return {...ms[ms.length-1],mark:'short'};
+}
 function best(signal,scenario){
  const d=DATA[signal],out={};
  if(signal==='logs'){
   const si=d.scenarios.indexOf(scenario);
   for(const v of Object.keys(NAMES)){
    const cells=(d.ladder.agents[v]||[])[si]||[];
-   const m=cells.filter(c=>c&&Number.isFinite(c.lpc));
-   const ok=m.filter(c=>c.s==='ok');
-   if(ok.length)out[v]={value:Math.max(...ok.map(c=>c.lpc)),ok:true};
-   else if(m.length)out[v]={value:Math.max(...m.map(c=>c.lpc)),ok:false};
-   else out[v]={value:null,status:cells.some(c=>c&&c.s==='unsupported')?'Not supported':'Not measured'};
+   const ms=cells.map((c,i)=>c&&{...c,target:d.ladder.targets[i]}).filter(c=>c&&Number.isFinite(c.lpc)&&Number.isFinite(c.cpu)).map(c=>({value:c.lpc,cores:c.cpu/100,ok:c.s==='ok',offered:c.target,reached:c.ack}));
+   out[v]=ms.length?choose(ms):{value:null,status:cells.some(c=>c&&c.s==='unsupported')?'Not supported':'Not measured'};
   }
   return out;
  }
  for(const [v,a] of Object.entries(ALIAS)){
   const rows=d.rows.filter(r=>r.vendor===a&&r.scenario===scenario&&r.operation_verified&&(r.delivery_verified||r.sampling_verified)&&r.output_batch_verified!==false);
-  const eff=r=>r.load.achieved_rps*r.batch/(r.through_delivery.cpu_seconds/(signal==='traces'?r.load.seconds:r.input_window.elapsed_seconds));
-  const ok=rows.filter(r=>r.status==='measured');
-  if(ok.length)out[v]={value:Math.max(...ok.map(eff)),ok:true};
-  else if(rows.length)out[v]={value:Math.max(...rows.map(eff)),ok:false};
-  else out[v]={value:null,status:'Not measured'};
+  const cores=r=>r.through_delivery.cpu_seconds/(signal==='traces'?r.load.seconds:r.input_window.elapsed_seconds);
+  const ms=rows.sort((x,y)=>x.load.achieved_rps-y.load.achieved_rps).map(r=>({value:r.load.achieved_rps*r.batch/cores(r),cores:cores(r),ok:r.status==='measured',offered:r.load.target_rps*r.batch,reached:r.load.achieved_rps*r.batch}));
+  out[v]=ms.length?choose(ms):{value:null,status:'Not measured'};
  }
  return out;
+}
+function tip(signal,k,x){
+ if(!x.mark)return '';
+ const u=UNIT[signal],head=x.mark==='short'?'Fell short on a full core':'Never reached a full core';
+ const body=x.mark==='short'
+  ?`${NAMES[k]} only used a full CPU core at a load it could not keep up with, so this is its per-core rate under strain.`
+  :`This ladder never pushed ${NAMES[k]} to a full CPU core, so this is its rate at the highest load it sustained.`;
+ return `<span class="tip" role="tooltip"><b>${head}</b>${body}<dl><dt>Offered</dt><dd>${fmt(x.offered)} ${u}/s</dd><dt>Reached</dt><dd>${fmt(x.reached)} ${u}/s</dd><dt>CPU</dt><dd>${x.cores.toFixed(2)} cores</dd><dt>Per core</dt><dd>${fmt(x.value)} ${u}/s</dd></dl></span>`;
 }
 function version(signal,v){const vs=DATA[signal].versions||{};return vs[signal==='logs'?v:ALIAS[v]]||''}
 function card(signal){
@@ -74,7 +94,7 @@ function card(signal){
   const cls=k==='red'?'ed':k==='ed'?'edgo':'';
   if(!x.value)return `<tr class="na"><td class="n">${NAMES[k]}</td><td class="b"></td><td class="v">${x.status}</td><td class="x"></td></tr>`;
   const mult=(k==='red'||k==='ed')?'':`${(ours/x.value).toFixed(1)}×`;
-  return `<tr class="${cls}"><td class="n">${NAMES[k]}<small>${version(signal,k)}</small></td><td class="b"><div class="bar" style="width:${(x.value/max*100).toFixed(1)}%"></div></td><td class="v">${fmt(x.value)}${x.ok?'':'†'}</td><td class="x">${mult}</td></tr>`;
+  return `<tr class="${cls}"><td class="n">${NAMES[k]}<small>${version(signal,k)}</small></td><td class="b"><div class="bar" style="width:${(x.value/max*100).toFixed(1)}%"></div></td><td class="v">${x.mark?`<span class="has-tip" tabindex="0">${fmt(x.value)}${tip(signal,k,x)}</span>`:fmt(x.value)}</td><td class="x">${mult}</td></tr>`;
  }).join('');
  const opts=d.scenarios.map(s=>`<option value="${s}" ${s===sc?'selected':''}>${LABEL[s]||s}</option>`).join('');
  return `<section class="card"><div class="hero"><div class="sig">${signal} · <select data-signal="${signal}" aria-label="${signal} scenario">${opts}</select></div>
@@ -86,7 +106,7 @@ function render(){
  document.getElementById('cards').innerHTML=['logs','metrics','traces'].map(card).join('');
  document.querySelectorAll('select[data-signal]').forEach(s=>s.onchange=()=>{pick[s.dataset.signal]=s.value;render()});
  const m=DATA.metrics,t=DATA.traces;
- document.getElementById('foot').innerHTML=`Logs: run ${DATA.logs.runId} (${DATA.logs.date}), ladder ${DATA.logs.ladder.targets.map(x=>x/1000+'k').join(' / ')} logs/s. Metrics: ${(m.measured_at||m.measured_date).slice(0,10)}, ladder ${m.rates.join(' / ')} req/s × ${m.batch} points. Traces: ${(t.measured_at||t.measured_date).slice(0,10)}, ladder ${t.rates.join(' / ')} req/s × ${t.batch} spans. Each value is the vendor’s best rung that sustained the offered load. † Did not sustain any offered load; best measured rung shown. Metrics and traces compare Edge Delta (Rust), OpenTelemetry Collector and Bindplane only.`;
+ document.getElementById('foot').innerHTML=`Logs: run ${DATA.logs.runId} (${DATA.logs.date}), ladder ${DATA.logs.ladder.targets.map(x=>x/1000+'k').join(' / ')} logs/s. Metrics: ${(m.measured_at||m.measured_date).slice(0,10)}, ladder ${m.rates.join(' / ')} req/s × ${m.batch} points. Traces: ${(t.measured_at||t.measured_date).slice(0,10)}, ladder ${t.rates.join(' / ')} req/s × ${t.batch} spans. Each value is the vendor’s best rung that sustained the offered load while using at least one full CPU core, so agents are not credited with capacity they never reached. Underlined values are exceptions: the agent either reached a full core only on rungs where it fell short of the offered load (best of those shown), or never reached a full core on this ladder (highest sustained rung shown). Hover for details. Metrics and traces compare Edge Delta (Rust), OpenTelemetry Collector and Bindplane only.`;
 }
 render();
 </script></html>
