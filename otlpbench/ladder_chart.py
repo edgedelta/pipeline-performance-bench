@@ -73,7 +73,11 @@ const cpu=r=>r.through_delivery.cpu_seconds/(data.signal==='traces'?r.load.secon
 const lookup=(s,t,v)=>data.rows.find(r=>r.scenario===s&&r.target_rps===t&&r.vendor===v);
 function value(r){if(!valid(r))return null;const points=r.load.achieved_rps*r.batch;switch(metric){case'cpu':return cpu(r);case'memory':return r.through_delivery.rss_mb;case'rate':return r.load.achieved_rps;case'points':return points;case'memory_efficiency':return r.through_delivery.rss_mb>0?points/r.through_delivery.rss_mb:null;default:return cpu(r)>0?points/cpu(r):null}}
 const captions={efficiency:'Input points/sec per CPU core · higher is better',memory_efficiency:'Input points/sec per MB of final RSS · higher is better',cpu:'CPU seconds per input-window second · lower is better',memory:'Final resident memory, MB · lower is better',rate:'Requests/sec reached · higher is better',points:'Input points/sec reached · higher is better'};
+// The URL holds what is on screen: ?view=trend&load=low&measure=cpu&scenario=rollup
+{const q=new URLSearchParams(location.search),r=data.rates.find(r=>loadName(r).toLowerCase()===q.get('load'));if(q.get('view')==='trend')mode='trend';if(r)rate=r;if(captions[q.get('measure')])metric=q.get('measure');if(data.scenarios.includes(q.get('scenario')))scenario=q.get('scenario')}
 function render(){
+ window.benchQuery?.set({view:mode==='trend'?'trend':null,load:rate===Math.max(...data.rates)?null:loadName(rate).toLowerCase(),measure:metric==='efficiency'?null:metric,scenario:scenario==='pass-through'?null:scenario});
+ el('measure').value=metric;el('scenario').value=scenario;
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
  el('tiers').hidden=mode==='trend';el('scenarioControl').hidden=mode!=='trend';
  document.querySelectorAll('[data-rate]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.rate===rate)));

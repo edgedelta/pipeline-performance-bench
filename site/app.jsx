@@ -259,7 +259,7 @@ function App() {
   const [err, setErr] = React.useState(null);
   const [view, setView] = React.useState(QS.get("view") === "trend" ? "trend" : "tier");
   const [scenarioIdx, setScenarioIdx] = React.useState(qsInt("scenario") ?? 0);
-  const [hidden, setHidden] = React.useState(() => new Set());
+  const [hidden, setHidden] = React.useState(() => new Set((QS.get("hide") || "").split(",").filter((k) => VENDORS.some((v) => v.key === k))));
   const [hover, setHover] = React.useState(null);
   const [effMetric, setEffMetric] = React.useState(LADDER_METRICS.some((m) => m.key === QS.get("metric")) ? QS.get("metric") : "lpc");
   const [tierIdx, setTierIdx] = React.useState(qsInt("tier"));
@@ -270,6 +270,17 @@ function App() {
       .then((h) => setHistory(Array.isArray(h) ? h : []))
       .catch((e) => setErr(e.message));
   }, []);
+
+  // Keep the URL in step with what is on screen so it can be shared.
+  React.useEffect(() => {
+    window.benchQuery?.set({
+      view: view === "trend" ? "trend" : null,
+      scenario: scenarioIdx ? scenarioIdx : null,
+      metric: effMetric === "lpc" ? null : effMetric,
+      tier: tierIdx,
+      hide: [...hidden].join(",") || null,
+    });
+  }, [view, scenarioIdx, effMetric, tierIdx, hidden]);
 
   if (err) return <div className="wrap"><div className="card state">Failed to load benchmark data: {err}</div></div>;
   if (history == null) return <div className="wrap"><div className="card state">Loading benchmark data…</div></div>;
