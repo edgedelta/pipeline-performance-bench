@@ -31,6 +31,7 @@ def build(output):
         nav = '<nav class="signal-nav" aria-label="Telemetry signal">' + ''.join(
             f'<a href="../{name}/"' + (' aria-current="page"' if name == signal else '') + f'>{name.title()}</a>'
             for name in ['logs', 'metrics', 'traces', 'ladder', 'summary']) + '</nav>'
+        html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8"><script src="../assets/theme.js"></script>', 1)
         html = html.replace('<main><header>', '<link rel="stylesheet" href="../assets/benchmark.css"><main>' + nav + '<header>')
         html = html.replace('LOCAL PREVIEW · ' + signal.upper() + ' · RUST GENERATOR', signal.upper() + ' · BENCHMARK RESULTS')
         html = html.replace('<footer>', f'<p>Measured: {date}. Load names are relative to this signal’s ladder; compare the actual input rates shown above.</p><footer>')

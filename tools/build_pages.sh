@@ -36,4 +36,10 @@ python3 "$root/tools/fetch_otlp_reports.py" "$repo" "$out/data/otlp"
 python3 "$root/tools/build_signal_pages.py" "$out"
 python3 "$root/tools/build_ladder_page.py" "$out"
 
+# Every page shares these assets; version them so a deploy never mixes old and new.
+find "$out" -name index.html -exec sed -i.bak \
+  -e "s|assets/benchmark.css\"|assets/benchmark.css?v=$version\"|" \
+  -e "s|assets/theme.js\"|assets/theme.js?v=$version\"|" {} +
+find "$out" -name index.html.bak -delete
+
 echo "built $out ($(du -sh "$out/data/history.json" | cut -f1) history)"
