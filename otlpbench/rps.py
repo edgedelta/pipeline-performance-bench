@@ -172,11 +172,14 @@ def main():
         if not report['sink_readiness']['ready']: raise RuntimeError('sink not reachable from the load host: '+json.dumps(report['sink_readiness']))
         for batch in map(int, args.batches.split(',')):
             f = fixture(args.signal, batch)
+            from .model import attrs
+            # bench.request: the generator writes each request's sequence here,
+            # a routing key unique to one request (bench.batch recurs for metrics).
             if args.signal == 'metrics':
                 f.resource_metrics[0].resource.attributes[1].value.string_value='00000000000000000000'
+                attrs(f.resource_metrics[0].resource.attributes, {'bench.request': 'BENCHREQ000000000000'})
             else:
-                from .model import attrs
-                attrs(f.resource_spans[0].resource.attributes, {'bench.batch': '00000000000000000000'})
+                attrs(f.resource_spans[0].resource.attributes, {'bench.batch': '00000000000000000000', 'bench.request': 'BENCHREQ000000000000'})
                 for i, span in enumerate(f.resource_spans[0].scope_spans[0].spans):
                     span.trace_id = b'BENCHID!' + (i//2+1).to_bytes(8, 'big')
             fixture_path = out/f'fixture-{batch}.pb'; fixture_path.write_bytes(f.SerializeToString())
