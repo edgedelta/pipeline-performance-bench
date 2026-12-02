@@ -37,6 +37,8 @@ const LABEL={'pass-through':'Pass-Through',filter:'Filter',mask:'Mask',lookup:'L
 const UNIT={logs:'logs',metrics:'data points',traces:'spans'};
 const pick={logs:'Pass-Through',metrics:'combined',traces:'tail'};
 const fmt=n=>Math.round(n).toLocaleString('en-US');
+const DEFAULT_PICK={...pick};
+// The URL holds each card's scenario: ?logs=Filter&metrics=rollup&traces=tail
 const q=new URLSearchParams(location.search);for(const s in pick)if(q.get(s))pick[s]=q.get(s);
 
 // Per-core claims only count where the agent actually used a full CPU core.
@@ -100,6 +102,8 @@ function card(signal){
   <table><tr><th>Agent</th><th></th><th>Per core</th><th>ED lead</th></tr>${rows}</table></section>`;
 }
 function render(){
+ for(const s in pick)if(!DATA[s].scenarios.includes(pick[s]))pick[s]=DEFAULT_PICK[s];
+ window.benchQuery?.set(Object.fromEntries(Object.keys(pick).map(s=>[s,pick[s]===DEFAULT_PICK[s]?null:pick[s]])));
  document.getElementById('cards').innerHTML=['logs','metrics','traces'].map(card).join('');
  document.querySelectorAll('select[data-signal]').forEach(s=>s.onchange=()=>{pick[s.dataset.signal]=s.value;render()});
  const m=DATA.metrics,t=DATA.traces;

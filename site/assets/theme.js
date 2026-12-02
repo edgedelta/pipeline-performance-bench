@@ -1,10 +1,31 @@
-// One light/dark switch for every page. Load it in <head> so the saved theme
-// applies before first paint; it adds the switch to each page's .signal-nav.
+// Shared by every page; load it in <head>.
+// - One light/dark switch: the saved theme applies before first paint, and the
+//   switch is added to each page's .signal-nav. ?theme=light|dark overrides the
+//   saved choice for that view only, so a shared link never changes the reader's
+//   preference.
+// - benchQuery.set() keeps the address bar in step with what a page shows, so
+//   the URL can be copied and shared. It only touches the keys it is given.
 (() => {
   const KEY = 'bench-theme';
   const root = document.documentElement;
+  const params = () => new URLSearchParams(location.search);
   const saved = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
-  root.dataset.theme = saved() === 'light' ? 'light' : 'dark';
+  const linked = params().get('theme');
+  root.dataset.theme = (linked === 'light' || linked === 'dark' ? linked : saved()) === 'light' ? 'light' : 'dark';
+
+  const benchQuery = {
+    get: (key) => params().get(key),
+    // Set each key, or remove it when the value is null, undefined or ''.
+    set(values) {
+      const q = params();
+      for (const [key, value] of Object.entries(values)) {
+        if (value === null || value === undefined || value === '') q.delete(key); else q.set(key, String(value));
+      }
+      const search = q.toString();
+      history.replaceState(history.state, '', location.pathname + (search ? '?' + search : '') + location.hash);
+    },
+  };
+  window.benchQuery = benchQuery;
 
   const label = (button) => {
     const light = root.dataset.theme === 'light';
@@ -20,13 +41,24 @@
     button.addEventListener('click', () => {
       root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
       try { localStorage.setItem(KEY, root.dataset.theme); } catch (e) { /* private mode */ }
+      // Keep a linked theme in step so reloading shows what is on screen.
+      if (params().has('theme')) { benchQuery.set({ theme: root.dataset.theme }); scan(); }
       document.querySelectorAll('.theme-toggle').forEach(label);
       document.dispatchEvent(new CustomEvent('themechange', { detail: root.dataset.theme }));
     });
     nav.appendChild(button);
   };
   // The logs page renders its nav with React after load, so keep watching.
-  const scan = () => document.querySelectorAll('.signal-nav').forEach(attach);
+  // A linked theme follows the reader through the nav.
+  const carryTheme = (nav) => {
+    const theme = params().get('theme');
+    nav.querySelectorAll('a[href]').forEach((a) => {
+      const url = new URL(a.getAttribute('href'), location.href);
+      if (theme) url.searchParams.set('theme', theme); else url.searchParams.delete('theme');
+      a.href = url.pathname + url.search;
+    });
+  };
+  const scan = () => document.querySelectorAll('.signal-nav').forEach((nav) => { attach(nav); carryTheme(nav); });
   new MutationObserver(scan).observe(root, { childList: true, subtree: true });
   scan();
 })();
