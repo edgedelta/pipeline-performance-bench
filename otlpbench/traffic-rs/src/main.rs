@@ -318,13 +318,21 @@ struct ResultData {
     #[serde(flatten)]
     stats: WorkerStats,
 }
-fn patch_request(template: &[u8], offset: usize, seq: u64) -> Bytes {
-    let mut b = BytesMut::from(template);
+/// Optional per-request placeholder (the `bench.request` resource attribute).
+/// Unlike `bench.batch`, which recurs across series groups, it always carries
+/// the request sequence, so an agent can route on a key unique to one request.
+pub const REQUEST_MARKER: &[u8; 20] = b"BENCHREQ000000000000";
+pub fn write_digits(b: &mut BytesMut, offset: usize, seq: u64) {
     let mut n = seq;
     for i in (offset..offset + 20).rev() {
         b[i] = b'0' + (n % 10) as u8;
         n /= 10;
     }
+}
+fn patch_request(template: &[u8], offset: usize, seq: u64, request: Option<(usize, u64)>) -> Bytes {
+    let mut b = BytesMut::from(template);
+    write_digits(&mut b, offset, seq);
+    if let Some((at, id)) = request { write_digits(&mut b, at, id); }
     b.freeze()
 }
 struct LoadConfig {
@@ -369,6 +377,11 @@ async fn load(c: LoadConfig) -> Result<ResultData, Error> {
         return Err("fixture must contain exactly one 20-zero bench.batch placeholder".into());
     }
     let offset = offsets[0];
+    let request_offsets: Vec<_> = template.windows(REQUEST_MARKER.len()).enumerate().filter_map(|(i, v)| (v == REQUEST_MARKER).then_some(i)).collect();
+    if request_offsets.len() > 1 {
+        return Err("fixture must contain at most one bench.request placeholder".into());
+    }
+    let request_offset = request_offsets.first().copied();
     let mut channels: Vec<Channel> = Vec::new();
     for _ in 0..c.connections {
         channels.push(
@@ -410,7 +423,7 @@ async fn load(c: LoadConfig) -> Result<ResultData, Error> {
                         .map_err(|e| Status::unavailable(e.to_string()))?;
                     client
                         .unary(
-                            tonic::Request::new(if is_trace { traces::patch(&template, offset, &trace_offsets, seq) } else { patch_request(&template, offset, if series_groups == 0 { seq } else { seq % series_groups }) }),
+                            tonic::Request::new(if is_trace { traces::patch(&template, offset, &trace_offsets, seq, request_offset) } else { patch_request(&template, offset, if series_groups == 0 { seq } else { seq % series_groups }, request_offset.map(|at| (at, seq))) }),
                             tonic::codegen::http::uri::PathAndQuery::from_static(
                                 if is_trace { "/opentelemetry.proto.collector.trace.v1.TraceService/Export" } else { "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export" },
                             ),
@@ -626,7 +639,7 @@ mod tests {
             .windows(20)
             .position(|v| v == b"00000000000000000000")
             .unwrap();
-        let p = patch_request(&b, offset, u64::MAX);
+        let p = patch_request(&b, offset, u64::MAX, None);
         let decoded = ExportMetricsServiceRequest::decode(p).unwrap();
         assert_eq!(
             decoded.resource_metrics[0]
