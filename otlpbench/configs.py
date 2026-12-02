@@ -40,10 +40,13 @@ def config(vendor, signal, scenario):
         if scenario == 'sample': p = [{'type': 'sample', 'data_types': dtype, 'percentage': 50, 'field_paths': ['trace.id'], 'pass_through_on_failure': False}]
         if scenario == 'sample' and vendor == 'red': p = [{'type': 'ottl_filter', 'data_types': dtype, 'condition': 'EDXSample(50, trace.id)', 'filter_mode': 'include'}]
         if scenario == 'tail': p = [{'type': 'tail_sample', 'data_types': dtype, 'decision_interval': '1s', 'sampling_policies': [{'name': 'errors', 'policy_type': 'status_code', 'status_codes': ['ERROR']}]}]
-        # RED 3.16+ splits each output batch per routing key (trace ID for spans,
-        # service.name for metrics). bench.batch is unique per input request, so
-        # keying on it keeps every input batch as one output request.
-        c = {'version': 'v3', 'settings': {'tag': 'otlp-benchmark', 'item_buffer_flush_interval': '100ms', 'archive_flush_interval': '1s', 'archive_max_byte_limit': '1MB'}, 'nodes': [{'name': 'in', 'type': 'otlp_input', 'protocol': 'grpc', 'port': 4317}, {'name': 'process', 'type': 'sequence', 'processors': p}, {'name': 'out', 'type': 'otlp_output', 'protocol': 'http', 'endpoint': '127.0.0.1', 'port': 14318, 'compression': 'none' if vendor == 'red' else 'uncompressed', **({'routing_key_expressions': ['resource["bench.batch"]']} if vendor == 'red' else {})}], 'links': [{'from': 'in', 'to': 'process'}, {'from': 'process', 'to': 'out'}]}
+        # RED 3.16+ puts an item buffer in front of otlp_output that coalesces
+        # input batches until its flush interval or byte limit, then sends one
+        # request per routing key (trace ID for spans, service.name for metrics).
+        # Routing on bench.request (each input request's sequence) splits a flush
+        # back into the input batches; a byte limit no 100ms window reaches
+        # keeps a flush from cutting a batch in two.
+        c = {'version': 'v3', 'settings': {'tag': 'otlp-benchmark', 'item_buffer_flush_interval': '100ms', **({'item_buffer_max_byte_limit': '1GB'} if vendor == 'red' else {}), 'archive_flush_interval': '1s', 'archive_max_byte_limit': '1MB'}, 'nodes': [{'name': 'in', 'type': 'otlp_input', 'protocol': 'grpc', 'port': 4317}, {'name': 'process', 'type': 'sequence', 'processors': p}, {'name': 'out', 'type': 'otlp_output', 'protocol': 'http', 'endpoint': '127.0.0.1', 'port': 14318, 'compression': 'none' if vendor == 'red' else 'uncompressed', **({'routing_key_expressions': ['resource["bench.request"]']} if vendor == 'red' else {})}], 'links': [{'from': 'in', 'to': 'process'}, {'from': 'process', 'to': 'out'}]}
         return yaml.safe_dump(c, sort_keys=False), None
     if vendor == 'cribl' and scenario in ('pass-through','filter','enrich','mask','sample','aggregate'):
         action = ''
