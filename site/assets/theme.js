@@ -1,8 +1,8 @@
 // Shared by every page; load it in <head>.
 // - One light/dark switch: the saved theme applies before first paint, and the
-//   switch is added to each page's .signal-nav. ?theme=light|dark overrides the
-//   saved choice for that view only, so a shared link never changes the reader's
-//   preference.
+//   switch is added to each page's .signal-nav. Clicking it saves the choice and
+//   writes ?theme= to the URL. Opening a ?theme=light|dark link shows that theme
+//   without changing the reader's saved preference.
 // - benchQuery.set() keeps the address bar in step with what a page shows, so
 //   the URL can be copied and shared. It only touches the keys it is given.
 (() => {
@@ -41,8 +41,9 @@
     button.addEventListener('click', () => {
       root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
       try { localStorage.setItem(KEY, root.dataset.theme); } catch (e) { /* private mode */ }
-      // Keep a linked theme in step so reloading shows what is on screen.
-      if (params().has('theme')) { benchQuery.set({ theme: root.dataset.theme }); scan(); }
+      // Like every other control, the switch writes the URL, so the link shows this theme.
+      benchQuery.set({ theme: root.dataset.theme });
+      scan();
       document.querySelectorAll('.theme-toggle').forEach(label);
       document.dispatchEvent(new CustomEvent('themechange', { detail: root.dataset.theme }));
     });
