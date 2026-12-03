@@ -54,7 +54,8 @@
   const carryTheme = (nav) => {
     const theme = params().get('theme');
     nav.querySelectorAll('a[href]').forEach((a) => {
-      const url = new URL(a.getAttribute('href'), location.href);
+      // Resolve against document.baseURI: the logs page sets <base href="../">.
+      const url = new URL(a.getAttribute('href'), document.baseURI);
       if (theme) url.searchParams.set('theme', theme); else url.searchParams.delete('theme');
       a.href = url.pathname + url.search;
     });
