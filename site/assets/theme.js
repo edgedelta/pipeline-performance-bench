@@ -6,6 +6,15 @@
 // - benchQuery.set() keeps the address bar in step with what a page shows, so
 //   the URL can be copied and shared. It only touches the keys it is given.
 (() => {
+  // Load the "Book a demo" button and form with the same cache-busting version.
+  const self = document.currentScript;
+  if (self) {
+    const demo = document.createElement('script');
+    demo.src = self.src.replace(/theme\.js(\?|$)/, 'demo.js$1');
+    demo.defer = true;
+    document.head.appendChild(demo);
+  }
+
   const KEY = 'bench-theme';
   const root = document.documentElement;
   const params = () => new URLSearchParams(location.search);
