@@ -12,7 +12,7 @@ main .card{background:var(--inner);border:1px solid var(--line);border-radius:14
 .claim{margin-top:14px;font-size:15px;line-height:1.45;color:var(--text-2)}.claim b{color:var(--accent)}
 table{width:100%;border-collapse:collapse}td{padding:6px 0;font-size:14px;vertical-align:middle;color:var(--text-2)}
 td.n{width:205px;white-space:nowrap;padding-right:14px}td.n small{display:block;color:var(--faint);font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
-td.b{width:auto}.bar{height:18px;border-radius:3px;background:var(--bar-rival);min-width:2px}.ed .bar{background:#00DA63}.edgo .bar{background:#3B82F6}
+td.b{width:auto}.bar{height:18px;border-radius:3px;background:var(--bar-rival);min-width:2px}.ed .bar{background:#00DA63}
 td.v{width:96px;text-align:right;font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;padding-left:14px;color:var(--strong)}
 td.x{width:92px;text-align:right;font:600 13px ui-monospace,Menlo,monospace;color:var(--accent)}
 tr.ed td.n{font-weight:650;color:var(--strong)}tr.na td{color:var(--faint)}tr.na td.v{font-weight:400;font-size:12px;color:var(--faint)}
@@ -90,7 +90,7 @@ function card(signal){
  const order=Object.entries(b).sort((a,c)=>(c[1].value||-1)-(a[1].value||-1));
  const max=Math.max(...order.map(([,x])=>x.value||0));
  const rows=order.map(([k,x])=>{
-  const cls=k==='red'?'ed':k==='ed'?'edgo':'';
+  const cls=k==='red'?'ed':'';
   if(!x.value)return `<tr class="na"><td class="n">${NAMES[k]}</td><td class="b"></td><td class="v">${x.status}</td><td class="x"></td></tr>`;
   const mult=(k==='red'||k==='ed')?'':`${(ours/x.value).toFixed(1)}×`;
   return `<tr class="${cls}"><td class="n">${NAMES[k]}<small>${version(signal,k)}</small></td><td class="b"><div class="bar" style="width:${(x.value/max*100).toFixed(1)}%"></div></td><td class="v">${x.mark?`<span class="has-tip" tabindex="0">${fmt(x.value)}${tip(signal,k,x)}</span>`:fmt(x.value)}</td><td class="x">${mult}</td></tr>`;

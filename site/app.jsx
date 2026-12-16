@@ -12,7 +12,7 @@ const VENDORS = [
   { key: "fluentd",  name: "Fluentd",                 short: "Fluentd" },
   { key: "logstash", name: "Logstash (Elastic)", short: "Logstash" },
 ];
-const PALETTE = { bp: "#EF4444", ed: "#3B82F6", red: "#00DA63", otel: "#9F4FFF", cribl: "#FF9554", fluentd: "#00C2D7", vector: "#E5C454", fluentbit: "#F472B6", logstash: "#14B8A6" };
+const PALETTE = { bp: "#EF4444", ed: "#7C8794", red: "#00DA63", otel: "#9F4FFF", cribl: "#FF9554", fluentd: "#00C2D7", vector: "#E5C454", fluentbit: "#F472B6", logstash: "#14B8A6" };
 const vendorColor = (k) => PALETTE[k];
 const PLOT_H = 440;
 
