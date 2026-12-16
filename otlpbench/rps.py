@@ -49,8 +49,10 @@ def matched_output_config(vendor, sink_address, export_connections=1024, scenari
     text, _ = config(vendor, signal, scenario)
     cfg = yaml.safe_load(text)
     if vendor == 'red':
-        cfg['settings'] = {'tag': 'otlp-benchmark'}
-        cfg['nodes'][-1]['endpoint'] = sink_address
+        # Keep the item buffer settings: without them a flush cuts input
+        # batches in two and the output batch check fails.
+        cfg['settings'] = {k: v for k, v in cfg['settings'].items() if k == 'tag' or k.startswith('item_buffer_')}
+        cfg['nodes'][-1]['endpoints'] = [sink_address]
     else:
         cfg['receivers']['otlp']['protocols']['grpc']['endpoint'] = '0.0.0.0:4317'
         cfg['exporters']['otlphttp']['endpoint'] = 'http://'+sink_address+':14318'
@@ -177,7 +179,10 @@ def main():
             # a routing key unique to one request (bench.batch recurs for metrics).
             if args.signal == 'metrics':
                 f.resource_metrics[0].resource.attributes[1].value.string_value='00000000000000000000'
-                attrs(f.resource_metrics[0].resource.attributes, {'bench.request': 'BENCHREQ000000000000'})
+                # Not for reducing scenarios: a resource attribute unique to each
+                # request makes every request its own set of series, so collectors
+                # that merge identical series (interval) can no longer reduce.
+                if not reducing: attrs(f.resource_metrics[0].resource.attributes, {'bench.request': 'BENCHREQ000000000000'})
             else:
                 attrs(f.resource_spans[0].resource.attributes, {'bench.batch': '00000000000000000000', 'bench.request': 'BENCHREQ000000000000'})
                 for i, span in enumerate(f.resource_spans[0].scope_spans[0].spans):
