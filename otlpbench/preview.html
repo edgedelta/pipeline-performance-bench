@@ -13,7 +13,7 @@
 <script>
 const data=__DATA__;
 const names={red:'Edge Delta (Rust)',edgedelta:'Edge Delta (Go)',bindplane:'Bindplane (Dynatrace)',otelcol:'OpenTelemetry Collector',cribl:'Cribl',vector:'Vector (Datadog)',fluentbit:'Fluent Bit',fluentd:'Fluentd'};
-const colors={red:'#00DA63',edgedelta:'#3B82F6',bindplane:'#EF4444',otelcol:'#A855F7',cribl:'#F97316',vector:'#EAC84E',fluentbit:'#EC4899',fluentd:'#22D3EE'};
+const colors={red:'#00DA63',edgedelta:'#7C8794',bindplane:'#EF4444',otelcol:'#A855F7',cribl:'#F97316',vector:'#EAC84E',fluentbit:'#EC4899',fluentd:'#22D3EE'};
 const scenarios={metrics:['pass-through','filter','enrich','aggregate','rollup','combined'],traces:['pass-through','filter','enrich','mask','sample','tail','metrics']};
 const label=s=>s==='pass-through'?'Pass-Through':s[0].toUpperCase()+s.slice(1);
 const signal=document.querySelector('#signal'),scenario=document.querySelector('#scenario'),rate=document.querySelector('#rate');
