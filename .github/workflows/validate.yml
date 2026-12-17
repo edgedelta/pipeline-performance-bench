@@ -73,7 +73,21 @@ jobs:
             docs/fixed-throughput.md
           if-no-files-found: error
           retention-days: 1
+      # An artifact is sometimes not listed yet right after its upload
+      # ("Artifact not found for name"), so a failed download is tried once
+      # more after a wait.
       - name: Download fixture artifact
+        id: download_fixtures
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: artifact-transport-fixtures
+          path: ${{ runner.temp }}/artifact-transport-fixtures
+      - name: Wait before retrying the fixture download
+        if: steps.download_fixtures.outcome == 'failure'
+        run: sleep 30
+      - name: Download fixture artifact (retry)
+        if: steps.download_fixtures.outcome == 'failure'
         uses: actions/download-artifact@v8
         with:
           name: artifact-transport-fixtures
