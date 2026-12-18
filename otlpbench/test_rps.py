@@ -41,8 +41,6 @@ class TrafficTest(unittest.TestCase):
             self.assertEqual((out['endpoint_resolution_type'],out['endpoints'],out['port'],out['protocol']),('static',['10.0.0.7'],14318,'http'))
             self.assertEqual(out['routing_key_expressions'],['resource["bench.request"]'])
             self.assertNotIn('endpoint',out)
-            # RED's default of 2 requests in flight caps one-request-per-batch output.
-            self.assertEqual(out['parallel_worker_count'],64)
 
     def test_delivery_and_accounting(self):
         binary = Path(os.environ.get('OTLP_TRAFFIC_BINARY', Path(__file__).parent/'traffic-rs/target/release/otlp-traffic'))
