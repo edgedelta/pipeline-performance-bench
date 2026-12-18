@@ -48,15 +48,12 @@ def config(vendor, signal, scenario):
         # keeps a flush from cutting a batch in two. Since RED 3.20 only
         # ed_gateway_output reads routing_key_expressions (otlp_output ignores
         # them, as the Go agent does), so RED sends through that node type:
-        # the same OTLP sender with one static endpoint. RED sends 2 requests
-        # at a time unless parallel_worker_count says otherwise (the Go agent's
-        # default); with one request per input batch that caps it near 2,200
-        # requests/s, so the count is raised to the load's 64 connections.
+        # the same OTLP sender with one static endpoint.
         settings = {'tag': 'otlp-benchmark', 'item_buffer_flush_interval': '100ms', 'archive_flush_interval': '1s', 'archive_max_byte_limit': '1MB'}
         out = {'name': 'out', 'type': 'otlp_output', 'protocol': 'http', 'endpoint': '127.0.0.1', 'port': 14318, 'compression': 'uncompressed'}
         if vendor == 'red':
             settings['item_buffer_max_byte_limit'] = '1GB'
-            out = {'name': 'out', 'type': 'ed_gateway_output', 'protocol': 'http', 'endpoint_resolution_type': 'static', 'endpoints': ['127.0.0.1'], 'port': 14318, 'compression': 'none', 'parallel_worker_count': 64, 'routing_key_expressions': ['resource["bench.request"]']}
+            out = {'name': 'out', 'type': 'ed_gateway_output', 'protocol': 'http', 'endpoint_resolution_type': 'static', 'endpoints': ['127.0.0.1'], 'port': 14318, 'compression': 'none', 'routing_key_expressions': ['resource["bench.request"]']}
         c = {'version': 'v3', 'settings': settings, 'nodes': [{'name': 'in', 'type': 'otlp_input', 'protocol': 'grpc', 'port': 4317}, {'name': 'process', 'type': 'sequence', 'processors': p}, out], 'links': [{'from': 'in', 'to': 'process'}, {'from': 'process', 'to': 'out'}]}
         return yaml.safe_dump(c, sort_keys=False), None
     if vendor == 'cribl' and scenario in ('pass-through','filter','enrich','mask','sample','aggregate'):
