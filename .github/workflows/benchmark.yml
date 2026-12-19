@@ -1,8 +1,8 @@
 name: Pipeline performance bench
 on:
   schedule:
-    # Daily at 09:17 UTC. For Mondays only, change to: 17 9 * * 1
-    - cron: '17 9 * * *'
+    # Weekly, Mondays at 09:17 UTC.
+    - cron: '17 9 * * 1'
   workflow_dispatch:
     inputs:
       profile:
