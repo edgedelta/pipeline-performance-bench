@@ -3,12 +3,13 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tarfile
+
+import gh_release
 
 
 def gh(*args):
-    return subprocess.check_output(['gh', *args], text=True)
+    return gh_release.run(*args)
 
 
 def merge_signal(paths, signal, commit, profile='full'):
@@ -84,6 +85,24 @@ def package(root, output, commit):
     (output / 'SHA256SUMS').write_text(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in assets))
 
 
+def publish(output, repo, commit, tag):
+    notes = output / 'NOTES.md'
+    notes.write_text('Daily metrics and trace ladders. Both signals use isolated agent/load/sink hosts and the same verified Rust candidate. Measured load shortfalls remain in the data. The archive includes all configs, raw results and agent logs.\n')
+    existing = gh_release.find_release(gh, repo, tag)
+    if existing and not existing['draft']:
+        raise ValueError(f'OTLP release {tag} already published; evidence is immutable')
+    if existing:
+        gh_release.delete_release(gh, repo, existing['id'])
+    release = gh_release.create_draft(gh, repo, tag, commit, f'OTLP Benchmark Report - {tag}', notes)
+    assets = sorted(p for p in output.iterdir() if p.name != 'NOTES.md')
+    gh_release.upload_assets(gh, repo, release['id'], assets)
+    remote = gh_release.remote_digests(gh, repo, release['id'])
+    expected = {p.name: 'sha256:' + hashlib.sha256(p.read_bytes()).hexdigest() for p in assets}
+    if remote != expected:
+        raise ValueError('Uploaded evidence checksum mismatch; draft retained')
+    gh_release.mark_published(gh, repo, release['id'], make_latest=False)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('root', type=Path)
@@ -100,18 +119,8 @@ def main():
         print('All six short-run vendor shards verified')
         return
     package(a.root, a.output, a.commit)
-    if not a.publish:
-        return
-    notes = a.output / 'NOTES.md'
-    notes.write_text('Daily metrics and trace ladders. Both signals use isolated agent/load/sink hosts and the same verified Rust candidate. Measured load shortfalls remain in the data. The archive includes all configs, raw results and agent logs.\n')
-    gh('release', 'create', a.tag, '--repo', a.repo, '--target', a.commit, '--draft', '--title', f'OTLP Benchmark Report - {a.tag}', '--notes-file', str(notes))
-    assets = [p for p in a.output.iterdir() if p.name != 'NOTES.md']
-    gh('release', 'upload', a.tag, '--repo', a.repo, *(str(p) for p in assets))
-    release = json.loads(gh('api', f'repos/{a.repo}/releases/tags/{a.tag}'))
-    expected = {p.name: 'sha256:' + hashlib.sha256(p.read_bytes()).hexdigest() for p in assets}
-    if {asset['name']: asset.get('digest') for asset in release['assets']} != expected:
-        raise ValueError('Uploaded evidence checksum mismatch; draft retained')
-    gh('release', 'edit', a.tag, '--repo', a.repo, '--draft=false', '--latest=false')
+    if a.publish:
+        publish(a.output, a.repo, a.commit, a.tag)
 
 
 if __name__ == '__main__':

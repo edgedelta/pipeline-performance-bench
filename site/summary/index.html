@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pipeline Performance Benchmarks · Summary</title>
+<script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/benchmark.css">
+<style>
+*{box-sizing:border-box}
+header small{text-transform:uppercase}
+.sub{color:var(--muted);font-size:15px;margin:6px 0 0}
+main .card{background:var(--inner);border:1px solid var(--line);border-radius:14px;margin:20px 0;padding:22px 28px 18px;display:grid;grid-template-columns:270px minmax(0,1fr);gap:34px;align-items:center}
+.hero .sig{font:600 12px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:center}
+.hero select{font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;border:0;border-bottom:1px dashed var(--faint);border-radius:0;background:transparent;padding:0 2px;cursor:pointer}.hero select option{background:var(--surface);text-transform:none}
+.big{font-size:52px;font-weight:600;letter-spacing:-2px;line-height:1;margin:16px 0 4px;color:var(--accent)}
+.unit{color:var(--muted);font-size:14px}
+.claim{margin-top:14px;font-size:15px;line-height:1.45;color:var(--text-2)}.claim b{color:var(--accent)}
+table{width:100%;border-collapse:collapse}td{padding:6px 0;font-size:14px;vertical-align:middle;color:var(--text-2)}
+td.n{width:205px;white-space:nowrap;padding-right:14px}td.n small{display:block;color:var(--faint);font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
+td.b{width:auto}.bar{height:18px;border-radius:3px;background:var(--bar-rival);min-width:2px}.ed .bar{background:#00DA63}
+td.v{width:96px;text-align:right;font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;padding-left:14px;color:var(--strong)}
+td.x{width:92px;text-align:right;font:600 13px ui-monospace,Menlo,monospace;color:var(--accent)}
+tr.ed td.n{font-weight:650;color:var(--strong)}tr.na td{color:var(--faint)}tr.na td.v{font-weight:400;font-size:12px;color:var(--faint)}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:1.2px;color:var(--faint);font-weight:600;text-align:right;padding:0 0 6px}th:first-child{text-align:left}
+.has-tip{position:relative;cursor:help;border-bottom:1px dotted var(--faint);outline:none}
+.tip{display:none;position:absolute;right:0;bottom:calc(100% + 8px);z-index:5;width:270px;text-align:left;white-space:normal;background:var(--surface-2);color:var(--text);border:1px solid var(--line-2);border-radius:8px;padding:10px 12px;font:400 12.5px/1.4 system-ui,-apple-system,sans-serif;box-shadow:var(--shadow)}
+.tip b{display:block;color:var(--strong);font-weight:600;margin-bottom:4px}
+.tip dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0 0;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}.tip dt{color:var(--muted)}.tip dd{margin:0;text-align:right;color:var(--strong)}
+.has-tip:hover .tip,.has-tip:focus .tip{display:block}
+.foot{border-top:1px solid var(--line);margin-top:28px;padding-top:20px;color:var(--muted);font-size:13px;line-height:1.7}
+@media(max-width:850px){main .card{grid-template-columns:1fr;gap:16px}td.n{width:140px}td.x{width:60px}.big{font-size:40px}}
+</style>
+<main><nav class="signal-nav" aria-label="Telemetry signal"><a href="../logs/">Logs</a><a href="../metrics/">Metrics</a><a href="../traces/">Traces</a><a href="../ladder/">Ladder</a><a href="../summary/" aria-current="page">Summary</a></nav><header><div><small>Summary · benchmark results</small><h1>Throughput per CPU core</h1><p class="sub">Throughput per CPU core, counted only where the agent used at least one full core. Higher is better.</p></div></header>
+<div id="cards"></div>
+<div class="foot" id="foot"></div>
+</main>
+<script>
+const DATA=__DATA__;
+const NAMES={red:'Edge Delta (Rust)',ed:'Edge Delta (Go)',vector:'Vector (Datadog)',bp:'Bindplane (Dynatrace)',fluentbit:'Fluent Bit',otel:'OpenTelemetry Collector',fluentd:'Fluentd',cribl:'Cribl',logstash:'Logstash (Elastic)'};
+const ALIAS={otel:'otelcol',bp:'bindplane',red:'red'};
+const LABEL={'pass-through':'Pass-Through',filter:'Filter',mask:'Mask',lookup:'Lookup',aggregate:'Aggregate',rollup:'Rollup',combined:'Combined',sample:'Sample',tail:'Tail'};
+const UNIT={logs:'logs',metrics:'data points',traces:'spans'};
+const pick={logs:'Pass-Through',metrics:'combined',traces:'tail'};
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const DEFAULT_PICK={...pick};
+// The URL holds each card's scenario: ?logs=Filter&metrics=rollup&traces=tail
+const q=new URLSearchParams(location.search);for(const s in pick)if(q.get(s))pick[s]=q.get(s);
+
+// Per-core claims only count where the agent actually used a full CPU core.
+// A rung at 0.2 cores says nothing about what a whole core delivers: agents that
+// cannot scale past one core would get credit for capacity they never showed.
+// 1. best rung that sustained the load on >= 1 core;
+// 2. else best rung on >= 1 core that fell short ("short");
+// 3. else the ladder never pushed it to a full core: its highest sustained rung ("unreached").
+function choose(ms){
+ const byValue=xs=>xs.reduce((a,c)=>c.value>a.value?c:a);
+ const full=ms.filter(m=>m.cores>=1),okFull=full.filter(m=>m.ok),ok=ms.filter(m=>m.ok);
+ if(okFull.length)return {...byValue(okFull),mark:''};
+ if(full.length)return {...byValue(full),mark:'short'};
+ if(ok.length)return {...ok[ok.length-1],mark:'unreached'};
+ return {...ms[ms.length-1],mark:'short'};
+}
+function best(signal,scenario){
+ const d=DATA[signal],out={};
+ if(signal==='logs'){
+  const si=d.scenarios.indexOf(scenario);
+  for(const v of Object.keys(NAMES)){
+   const cells=(d.ladder.agents[v]||[])[si]||[];
+   const ms=cells.map((c,i)=>c&&{...c,target:d.ladder.targets[i]}).filter(c=>c&&Number.isFinite(c.lpc)&&Number.isFinite(c.cpu)).map(c=>({value:c.lpc,cores:c.cpu/100,ok:c.s==='ok',offered:c.target,reached:c.ack}));
+   out[v]=ms.length?choose(ms):{value:null,status:cells.some(c=>c&&c.s==='unsupported')?'Not supported':'Not measured'};
+  }
+  return out;
+ }
+ for(const [v,a] of Object.entries(ALIAS)){
+  const rows=d.rows.filter(r=>r.vendor===a&&r.scenario===scenario&&r.operation_verified&&(r.delivery_verified||r.sampling_verified)&&r.output_batch_verified!==false);
+  const cores=r=>r.through_delivery.cpu_seconds/(signal==='traces'?r.load.seconds:r.input_window.elapsed_seconds);
+  const ms=rows.sort((x,y)=>x.load.achieved_rps-y.load.achieved_rps).map(r=>({value:r.load.achieved_rps*r.batch/cores(r),cores:cores(r),ok:r.status==='measured',offered:r.load.target_rps*r.batch,reached:r.load.achieved_rps*r.batch}));
+  out[v]=ms.length?choose(ms):{value:null,status:'Not measured'};
+ }
+ return out;
+}
+function tip(signal,k,x){
+ if(!x.mark)return '';
+ const u=UNIT[signal],head=x.mark==='short'?'Fell short on a full core':'Never reached a full core';
+ const body=x.mark==='short'
+  ?`${NAMES[k]} only used a full CPU core at a load it could not keep up with, so this is its per-core rate under strain.`
+  :`This ladder never pushed ${NAMES[k]} to a full CPU core, so this is its rate at the highest load it sustained.`;
+ return `<span class="tip" role="tooltip"><b>${head}</b>${body}<dl><dt>Offered</dt><dd>${fmt(x.offered)} ${u}/s</dd><dt>Reached</dt><dd>${fmt(x.reached)} ${u}/s</dd><dt>CPU</dt><dd>${x.cores.toFixed(2)} cores</dd><dt>Per core</dt><dd>${fmt(x.value)} ${u}/s</dd></dl></span>`;
+}
+function version(signal,v){const vs=DATA[signal].versions||{};return vs[signal==='logs'?v:ALIAS[v]]||''}
+function card(signal){
+ const d=DATA[signal],sc=pick[signal],b=best(signal,sc),ours=b.red.value;
+ const rivals=Object.entries(b).filter(([k,x])=>k!=='red'&&k!=='ed'&&x.value);
+ const next=rivals.sort((a,c)=>c[1].value-a[1].value)[0];
+ const order=Object.entries(b).sort((a,c)=>(c[1].value||-1)-(a[1].value||-1));
+ const max=Math.max(...order.map(([,x])=>x.value||0));
+ const rows=order.map(([k,x])=>{
+  const cls=k==='red'?'ed':'';
+  if(!x.value)return `<tr class="na"><td class="n">${NAMES[k]}</td><td class="b"></td><td class="v">${x.status}</td><td class="x"></td></tr>`;
+  const mult=(k==='red'||k==='ed')?'':`${(ours/x.value).toFixed(1)}×`;
+  return `<tr class="${cls}"><td class="n">${NAMES[k]}<small>${version(signal,k)}</small></td><td class="b"><div class="bar" style="width:${(x.value/max*100).toFixed(1)}%"></div></td><td class="v">${x.mark?`<span class="has-tip" tabindex="0">${fmt(x.value)}${tip(signal,k,x)}</span>`:fmt(x.value)}</td><td class="x">${mult}</td></tr>`;
+ }).join('');
+ const opts=d.scenarios.map(s=>`<option value="${s}" ${s===sc?'selected':''}>${LABEL[s]||s}</option>`).join('');
+ return `<section class="card"><div class="hero"><div class="sig">${signal} · <select data-signal="${signal}" aria-label="${signal} scenario">${opts}</select></div>
+  <div class="big">${fmt(ours)}</div><div class="unit">${UNIT[signal]}/sec per CPU core</div>
+  <div class="claim">Edge Delta processes <b>${(ours/next[1].value).toFixed(1)}×</b> more ${UNIT[signal]} per core than the next vendor, ${NAMES[next[0]]}.</div></div>
+  <table><tr><th>Agent</th><th></th><th>Per core</th><th>ED lead</th></tr>${rows}</table></section>`;
+}
+function render(){
+ for(const s in pick)if(!DATA[s].scenarios.includes(pick[s]))pick[s]=DEFAULT_PICK[s];
+ window.benchQuery?.set(Object.fromEntries(Object.keys(pick).map(s=>[s,pick[s]===DEFAULT_PICK[s]?null:pick[s]])));
+ document.getElementById('cards').innerHTML=['logs','metrics','traces'].map(card).join('');
+ document.querySelectorAll('select[data-signal]').forEach(s=>s.onchange=()=>{pick[s.dataset.signal]=s.value;render()});
+ const m=DATA.metrics,t=DATA.traces;
+ document.getElementById('foot').innerHTML=`Logs: run ${DATA.logs.runId} (${DATA.logs.date}), ladder ${DATA.logs.ladder.targets.map(x=>x/1000+'k').join(' / ')} logs/s. Metrics: ${(m.measured_at||m.measured_date).slice(0,10)}, ladder ${m.rates.join(' / ')} req/s × ${m.batch} points. Traces: ${(t.measured_at||t.measured_date).slice(0,10)}, ladder ${t.rates.join(' / ')} req/s × ${t.batch} spans. Each value is the vendor’s best rung that sustained the offered load while using at least one full CPU core, so agents are not credited with capacity they never reached. Underlined values are exceptions: the agent either reached a full core only on rungs where it fell short of the offered load (best of those shown), or never reached a full core on this ladder (highest sustained rung shown). Hover for details. Metrics and traces compare Edge Delta (Rust), OpenTelemetry Collector and Bindplane only.`;
+}
+render();
+</script></html>

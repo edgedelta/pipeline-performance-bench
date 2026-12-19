@@ -1,6 +1,6 @@
 # Pipeline performance bench
 
-A successor to [edgedelta/benchmark](https://github.com/edgedelta/benchmark). Compare HTTP log ingestion by Edge Delta's Go and Rust agents, Cribl, OpenTelemetry Collector, Fluentd, Vector (Datadog), Bindplane (Dynatrace), and Fluent Bit. Source provenance is recorded in [UPSTREAM.md](UPSTREAM.md).
+A successor to [edgedelta/benchmark](https://github.com/edgedelta/benchmark). Compare HTTP log ingestion by Edge Delta's Go and Rust agents, Cribl, OpenTelemetry Collector, Fluentd, Vector (Datadog), Bindplane (Dynatrace), Fluent Bit, and Logstash (Elastic). Source provenance is recorded in [UPSTREAM.md](UPSTREAM.md).
 
 Initial results: [20260914-083749](https://github.com/edgedelta/pipeline-performance-bench/releases/tag/20260914-083749) — seven agents, 26 measured scenarios, raw logs, recorded versions, source provenance, report, and checksums. The four Rust scenarios recorded HTTP errors; their measured values and error counts are shown explicitly and excluded from rankings.
 
@@ -16,8 +16,9 @@ The harness retains the EC2/S3 setup and now uses the Rust load generator for bo
 | `vector` | Vector (Datadog) | Yes | Yes | Yes | Yes |
 | `bindplane` | Bindplane (Dynatrace) | Yes | Yes | Yes | Yes |
 | `fluentbit` | Fluent Bit | Yes | Yes | N/A | Yes (Lua) |
+| `logstash` | Logstash (Elastic) | Yes | Yes | Yes | Yes (Ruby) |
 
-Fluentd and Fluent Bit are separate competitors. Unsupported cases are skipped and reported as `unsupported`, never as zero throughput. This suite does not implement Fluent Bit regex masking: its bundled Lua string patterns do not match the upstream regex workload. OpenTelemetry's inherited config has no CSV lookup processor.
+Fluentd and Fluent Bit are separate competitors. Logstash runs in the logs suite only: it has no native OTLP input, so it is not part of the metrics and traces benchmarks. Unsupported cases are skipped and reported as `unsupported`, never as zero throughput. This suite does not implement Fluent Bit regex masking: its bundled Lua string patterns do not match the upstream regex workload. OpenTelemetry's inherited config has no CSV lookup processor.
 
 ## Run
 
@@ -27,7 +28,7 @@ Prerequisites: Ubuntu 24.04 x86_64 with Rust 1.98.0 (or a matching prebuilt CI g
 ./run.sh --dry-run
 ./run.sh --dry-run --vendors vector,fluentbit,red --cases filter,lookup
 ./run.sh --vendors vector,fluentbit
-./run.sh --vendors edgedelta,red,cribl,otelcol,fluentd,vector,fluentbit,bindplane
+./run.sh --vendors edgedelta,red,cribl,otelcol,fluentd,vector,fluentbit,bindplane,logstash
 ```
 
 Lists accept commas or spaces. `passthrough` aliases `pass-through`. The script works from any working directory. A real run of all 30 supported scenarios takes several hours including installation/build time.
@@ -121,7 +122,7 @@ Docker smoke tests validate all Vector/Fluent Bit production configs without AWS
 
 `validate.yml` runs local checks and Docker smoke tests. `benchmark.yml` runs weekly and supports manual dispatch. Full successful suites publish dated GitHub releases; all runs upload available artifacts. It does not update Pages or the website.
 
-Configure the original secret names in the new repository (or grant it access to the existing organization secrets): `AWS_BEDROCK_ROLE`, the selected vendor credentials above, for the selected agents. Released RED binaries require no private checkout credentials. GitHub does not expose existing repository secret values for copying. AWS OIDC trust must explicitly permit the new repository, and the workflow uses two-hour sessions and refreshes AWS credentials before infrastructure cleanup. The initial release used [a temporary workflow in the existing benchmark repository](https://github.com/edgedelta/benchmark/actions/runs/34809968062), reusing its secrets and OIDC trust. Temporary read-only checkout access and the bootstrap branch were removed after publication. Inputs are passed through environment variables and validated before use.
+Running the workflows in a fork requires these repository secrets: `AWS_BEDROCK_ROLE` (an AWS role trusted through GitHub OIDC) and the vendor credentials above for the selected agents. Released RED binaries require no private checkout credentials. The workflow uses two-hour AWS sessions and refreshes credentials before infrastructure cleanup. Inputs are passed through environment variables and validated before use.
 
 Reference docs: [Vector HTTP](https://vector.dev/docs/reference/configuration/sources/http_server/), [Vector S3](https://vector.dev/docs/reference/configuration/sinks/aws_s3/), [Fluent Bit S3](https://docs.fluentbit.io/manual/data-pipeline/outputs/s3), [Fluent Bit Lua](https://docs.fluentbit.io/manual/data-pipeline/filters/lua).
 
@@ -147,6 +148,7 @@ Each logs run installs fresh agents using these channels:
 | Bindplane (Dynatrace) | Latest stable Bindplane collector GitHub release, checksum verified |
 | Fluent Bit | Latest package in the vendor's Ubuntu repository |
 | Fluentd | Latest fluent-package generation, then latest stable Fluentd gem |
+| Logstash (Elastic) | Latest stable GitHub release; Elastic tarball with bundled JDK, checksum verified |
 | OpenTelemetry Collector | Latest stable contrib GitHub release |
 | Cribl | Current installer supplied by the configured Cribl Cloud workspace |
 
@@ -188,3 +190,7 @@ Each cloud job refreshes AWS credentials and destroys its own resources even aft
 The OTLP comparison currently holds OTel Collector at 0.162.0 and Bindplane at 1.110.1 for continuity with the saved ladders. Their actual versions are recorded in every run. Rust follows the qualified candidate channel shared by all three signals.
 
 The [Ladder page](https://edgedelta.github.io/pipeline-performance-bench/ladder/) shows one load-ladder chart per scenario for logs, metrics and traces. It uses the same published datasets as the signal pages, with vendor markers, load-shortfall indicators and light/dark themes. Pages builds refresh it automatically; no additional benchmark run is needed.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Edge Delta, Inc.

@@ -23,7 +23,7 @@ The controller installs the pinned Rust build (or an explicit `--red-binary`), O
 
 ## Matched output batching
 
-The tested RED release forwards input batches through `otlp_output` without a configurable rebatching stage. The collectors therefore run without their `batch` processor; all three preserve input batch sizes. All agents receive OTLP/gRPC and export uncompressed OTLP/HTTP protobuf to the same sink. Collector retries and sending queues remain disabled. The collector HTTP connection and idle-pool limits are set to the configured concurrency (default 1,024) to avoid connection churn and ephemeral-port exhaustion when exporting one-point requests. See the [collector HTTP client settings](https://github.com/open-telemetry/opentelemetry-collector/blob/v0.162.0/config/confighttp/client.go). Remote commands also raise the soft file-descriptor limit to 65,536 so the sink can accept the configured connection count. These limits are pool capacity, not a claim that every agent uses the same export concurrency. RED’s unrelated `item_buffer_flush_interval` and archive settings are omitted.
+Since 3.16, RED puts an item buffer in front of its OTLP outputs that coalesces input batches and sends one request per routing key. The harness keeps RED's output batches equal to its input batches: each request carries a `bench.request` resource attribute holding its sequence number, RED routes on it (`routing_key_expressions`), and `item_buffer_max_byte_limit` is set above anything a 100 ms flush window holds, so only the interval flushes, and always between batches. Since 3.20 only `ed_gateway_output` reads `routing_key_expressions` (`otlp_output` ignores them, as the Go agent does), so RED exports through `ed_gateway_output` with one static endpoint: the same OTLP sender. The reducing metric scenarios (aggregate, rollup, combined) have no output batch gate and omit `bench.request`, because a resource attribute unique to each request would stop the collectors from merging series across requests. RED also sends `compression: none`, since it gzips by default. The collectors therefore run without their `batch` processor; all three preserve input batch sizes. All agents receive OTLP/gRPC and export uncompressed OTLP/HTTP protobuf to the same sink. Collector retries and sending queues remain disabled. The collector HTTP connection and idle-pool limits are set to the configured concurrency (default 1,024) to avoid connection churn and ephemeral-port exhaustion when exporting one-point requests. See the [collector HTTP client settings](https://github.com/open-telemetry/opentelemetry-collector/blob/v0.162.0/config/confighttp/client.go). Remote commands also raise the soft file-descriptor limit to 65,536 so the sink can accept the configured connection count. These limits are pool capacity, not a claim that every agent uses the same export concurrency. RED’s unrelated `item_buffer_flush_interval` and archive settings are omitted.
 
 A warm-up gate and a measured-run gate inspect the entire request-size distribution. A mismatch is recorded as `batch_mismatch` and excluded from chart comparisons. Point counts and sums must still match. Matching output batches does not equalize every implementation detail, including acknowledgment behavior, exporter concurrency, resource metadata, or metric-object layout.
 
@@ -35,6 +35,7 @@ A warm-up gate and a measured-run gate inspect the entire request-size distribut
 - Increasing concurrency may be required for a slow-acknowledging agent. For example, 100k requests/sec with 200 ms acknowledgment latency requires at least 20k simultaneous requests. A shortfall at a chosen concurrency is not proof of maximum vendor capacity.
 - Calibration sends the same batch and rate directly from the generator to the Rust sink over gRPC. It must reach at least 95% of target with zero RPC errors/rejections and exact accepted/delivered point counts and sums. Failed calibration marks that case `harness_limited` and skips all vendor rankings.
 - Calibration establishes ingress capacity, not every vendor's export shape. Agents export OTLP/HTTP protobuf to the Rust sink; the report includes output request/byte counts and sink CPU. An expanded output representation or export backpressure can still limit a vendor trial and needs separate diagnosis.
+- Before calibration the sink, and before every measurement the freshly started agent, must accept TCP connections from the load host on three consecutive one-second probes (60-second limit). An agent that never becomes reachable is recorded as `agent_unreachable`. A measurement that fails for an infrastructure reason (`agent_unreachable`, or the generator could not run: `execution_failed`) is retried once with a fresh agent process; the failed attempt stays in `results.json` under `retried` with its agent log kept under an `attemptN` name, and the published row carries `attempts` and the `readiness` probe timing. Results such as load shortfalls, operation or batch mismatches are never retried.
 - A five-second readiness warm-up at up to 1,000 requests/sec is drained before counters reset. Each trial records input-window and through-delivery CPU independently. The latter includes final delivery drain. CPU windows include SSH control overhead; use longer trials to reduce its relative impact. RSS is a final snapshot, not a peak or average.
 - Accepted input, rejected points, RPC errors, scheduled/missed requests, latency buckets, delivered output, and value sums remain in JSON. The fixture uses integer value 1, so its expected sum equals accepted points. No missing measurements are inferred.
 - These are fixed-load measurements. They are neither a maximum-throughput search nor a production workload simulation. Repeat trials before interpreting small differences. A failed test can reflect client concurrency, ingress, export behavior, sink capacity, or network bandwidth.
@@ -53,7 +54,7 @@ otlpbench/traffic-rs/target/release/otlp-traffic load \
 
 The controller writes binary fixture files. `--sequence-offset` supports disjoint request IDs when manually distributing multiple generators; aggregate their counters and calibrate the combined load. Standalone commands bind loopback by default; expose them only on an isolated benchmark network. The sink accepts uncompressed OTLP protobuf over gRPC and HTTP, with 64 MiB message limits. It exposes local `/stats` and POST `/reset` controls; reset only after previous traffic has drained.
 
-## Testing an unreleased Rust exporter
+## Testing a custom Rust build
 
 Pass `--red-binary /absolute/path/to/linux/red` to `otlpbench.cloud_rps` to install an optimized Linux build instead of the published release. Binary hashes remain in every measured row. Record its source commit alongside the report; the binary's release version alone does not identify a development build.
 
@@ -62,12 +63,12 @@ OTLP concurrency in the development agent follows incoming requests; no exporter
 ## Default Rust build
 
 `cloud_rps` defaults to the measured automatic-concurrency build recorded in
-[red-build.json](red-build.json), from Rust PR #20 (now merged). It checks the
+[red-build.json](red-build.json), identified by its source commit. It checks the
 local Linux binary's SHA-256 before provisioning cloud hosts and never silently
 falls back to release 3.15.0. The default path assumes sibling `red` and
 `pipeline-performance-bench` checkouts.
 
-The pin identifies the tested PR source, not a stable release or the exact merged
+The pin identifies the tested source commit, not a stable release or the exact merged
 main tree, which also contains other changes. Preserve this measured binary for
 repeat comparisons. On another machine, supply a Linux x86_64 release binary
 explicitly with `--red-binary /path/to/red`; rebuilding can produce a different

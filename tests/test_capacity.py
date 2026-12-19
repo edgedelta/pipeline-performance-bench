@@ -229,6 +229,6 @@ class CapacityTest(unittest.TestCase):
 
     def test_new_harness_never_launches_legacy_go_sweep(self):
         self.assertNotIn('in throughput fixed;', (ROOT/'run.sh').read_text())
-        self.assertEqual((ROOT/'run.sh').read_text().count('for BENCHMARK_MODE in capacity;'),8)
+        self.assertEqual((ROOT/'run.sh').read_text().count('for BENCHMARK_MODE in capacity;'),9)
         self.assertIn('run_capacity.py',(ROOT/'benchmark_scripts/trigger_benchmark.sh').read_text())
         self.assertIn('tools/capacity.py',(ROOT/'run.sh').read_text())

@@ -67,8 +67,9 @@ pub fn count(req: &ExportTraceServiceRequest) -> Counts {
     }
     c
 }
-pub fn patch(template: &[u8], _offset: usize, ids: &[usize], seq: u64) -> Bytes {
+pub fn patch(template: &[u8], _offset: usize, ids: &[usize], seq: u64, request: Option<usize>) -> Bytes {
     let mut b = BytesMut::from(template);
+    if let Some(at) = request { crate::write_digits(&mut b, at, seq); }
     // An odd multiplier permutes sequence IDs without collisions.
     let prefix = seq.wrapping_add(1).wrapping_mul(0x9e3779b97f4a7c15).to_be_bytes();
     for &i in ids { b[i..i+8].copy_from_slice(&prefix); }
@@ -89,11 +90,18 @@ mod tests {
     #[test]
     fn trace_ids_are_unique_across_requests_and_preserve_pairs() {
         let template = b"00000000000000000000BENCHID!abcdefghBENCHID!abcdefgh";
-        let a = patch(template, 0, &[20,36], 123);
-        let b = patch(template, 0, &[20,36], 124);
+        let a = patch(template, 0, &[20,36], 123, None);
+        let b = patch(template, 0, &[20,36], 124, None);
         assert_eq!(&a[20..36], &a[36..52]);
         assert_ne!(&a[20..36], &b[20..36]);
         assert_eq!(&a[28..36], b"abcdefgh");
+        assert_eq!(&a[..20], b"00000000000000000000");
+    }
+    #[test]
+    fn request_placeholder_carries_the_sequence() {
+        let template = b"00000000000000000000BENCHREQ000000000000BENCHID!abcdefghBENCHID!abcdefgh";
+        let a = patch(template, 0, &[40,56], 123, Some(20));
+        assert_eq!(&a[20..40], b"00000000000000000123");
         assert_eq!(&a[..20], b"00000000000000000000");
     }
     #[test]

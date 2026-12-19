@@ -29,7 +29,18 @@ class TrafficTest(unittest.TestCase):
             self.assertEqual(c['exporters']['otlphttp']['max_idle_conns_per_host'],1024)
             self.assertEqual(c['exporters']['otlphttp']['max_conns_per_host'],1024)
         self.assertEqual(matched_output_config('otelcol','127.0.0.1',64)['exporters']['otlphttp']['max_conns_per_host'],64)
-        self.assertEqual(matched_output_config('red','127.0.0.1')['settings'],{'tag':'otlp-benchmark'})
+
+    def test_red_config_keeps_input_batches_one_to_one(self):
+        # The item buffer settings and the per-request routing key are both
+        # needed; only ed_gateway_output reads the routing key (RED 3.20+).
+        for signal in ['metrics','traces']:
+            c=matched_output_config('red','10.0.0.7',signal=signal)
+            self.assertEqual(c['settings'],{'tag':'otlp-benchmark','item_buffer_flush_interval':'100ms','item_buffer_max_byte_limit':'1GB'})
+            out=c['nodes'][-1]
+            self.assertEqual(out['type'],'ed_gateway_output')
+            self.assertEqual((out['endpoint_resolution_type'],out['endpoints'],out['port'],out['protocol']),('static',['10.0.0.7'],14318,'http'))
+            self.assertEqual(out['routing_key_expressions'],['resource["bench.request"]'])
+            self.assertNotIn('endpoint',out)
 
     def test_delivery_and_accounting(self):
         binary = Path(os.environ.get('OTLP_TRAFFIC_BINARY', Path(__file__).parent/'traffic-rs/target/release/otlp-traffic'))

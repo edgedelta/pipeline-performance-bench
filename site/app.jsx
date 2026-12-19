@@ -10,8 +10,9 @@ const VENDORS = [
   { key: "vector", name: "Vector (Datadog)", short: "Vector (Datadog)" },
   { key: "fluentbit", name: "Fluent Bit", short: "Fluent Bit" },
   { key: "fluentd",  name: "Fluentd",                 short: "Fluentd" },
+  { key: "logstash", name: "Logstash (Elastic)", short: "Logstash" },
 ];
-const PALETTE = { bp: "#EF4444", ed: "#3B82F6", red: "#00DA63", otel: "#9F4FFF", cribl: "#FF9554", fluentd: "#00C2D7", vector: "#E5C454", fluentbit: "#F472B6" };
+const PALETTE = { bp: "#EF4444", ed: "#7C8794", red: "#00DA63", otel: "#9F4FFF", cribl: "#FF9554", fluentd: "#00C2D7", vector: "#E5C454", fluentbit: "#F472B6", logstash: "#14B8A6" };
 const vendorColor = (k) => PALETTE[k];
 const PLOT_H = 440;
 
@@ -258,7 +259,7 @@ function App() {
   const [err, setErr] = React.useState(null);
   const [view, setView] = React.useState(QS.get("view") === "trend" ? "trend" : "tier");
   const [scenarioIdx, setScenarioIdx] = React.useState(qsInt("scenario") ?? 0);
-  const [hidden, setHidden] = React.useState(() => new Set());
+  const [hidden, setHidden] = React.useState(() => new Set((QS.get("hide") || "").split(",").filter((k) => VENDORS.some((v) => v.key === k))));
   const [hover, setHover] = React.useState(null);
   const [effMetric, setEffMetric] = React.useState(LADDER_METRICS.some((m) => m.key === QS.get("metric")) ? QS.get("metric") : "lpc");
   const [tierIdx, setTierIdx] = React.useState(qsInt("tier"));
@@ -269,6 +270,17 @@ function App() {
       .then((h) => setHistory(Array.isArray(h) ? h : []))
       .catch((e) => setErr(e.message));
   }, []);
+
+  // Keep the URL in step with what is on screen so it can be shared.
+  React.useEffect(() => {
+    window.benchQuery?.set({
+      view: view === "trend" ? "trend" : null,
+      scenario: scenarioIdx ? scenarioIdx : null,
+      metric: effMetric === "lpc" ? null : effMetric,
+      tier: tierIdx,
+      hide: [...hidden].join(",") || null,
+    });
+  }, [view, scenarioIdx, effMetric, tierIdx, hidden]);
 
   if (err) return <div className="wrap"><div className="card state">Failed to load benchmark data: {err}</div></div>;
   if (history == null) return <div className="wrap"><div className="card state">Loading benchmark data…</div></div>;
@@ -297,7 +309,7 @@ function App() {
   return (
     <div className="wrap">
       <div className="card">
-        <nav className="signal-nav" aria-label="Telemetry signal"><a href="logs/" aria-current="page">Logs</a><a href="metrics/">Metrics</a><a href="traces/">Traces</a><a href="ladder/">Ladder</a></nav>
+        <nav className="signal-nav" aria-label="Telemetry signal"><a href="logs/" aria-current="page">Logs</a><a href="metrics/">Metrics</a><a href="traces/">Traces</a><a href="ladder/">Ladder</a><a href="summary/">Summary</a></nav>
         <header className="head">
           <div className="brand">
             <div className="titles">

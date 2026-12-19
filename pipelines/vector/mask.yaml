@@ -7,8 +7,6 @@ sources:
       codec: json
     framing:
       method: bytes
-    acknowledgements:
-      enabled: false
 transforms:
   process:
     type: remap

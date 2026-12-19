@@ -12,7 +12,7 @@ cribl_benchmark=0
 
 # All pipeline cases and vendors the suite knows about, in canonical run order.
 ALL_CASES=("pass-through" "filter" "mask" "lookup")
-ALL_VENDORS=("edgedelta" "red" "cribl" "otelcol" "fluentd" "vector" "fluentbit" "bindplane")
+ALL_VENDORS=("edgedelta" "red" "cribl" "otelcol" "fluentd" "vector" "fluentbit" "bindplane" "logstash")
 
 # Selections default to everything (preserves the previous "run all" behaviour).
 SELECTED_CASES=("${ALL_CASES[@]}")
@@ -357,7 +357,7 @@ function run_cribl_benchmark() {
 function run_otelcol_benchmark() {
   echo "Running OpenTelemetry Collector benchmark..."
   echo "Installing OpenTelemetry Collector agent..."
-  run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_otelcol.sh"
+  AGENT_ENV=$(resolve_agent_version otelcol) run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_otelcol.sh"
   upload_folder_to_ec2_instance "$runtime_dir/pipelines/otelcol"
   # No lookup scenario: OTel contrib has no shipped CSV lookup processor
   # (lookup is excluded automatically by cases_for).
@@ -370,7 +370,7 @@ function run_otelcol_benchmark() {
 }
 
 function run_bindplane_benchmark() {
-  run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_bindplane.sh"
+  AGENT_ENV=$(resolve_agent_version bindplane) run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_bindplane.sh"
   upload_folder_to_ec2_instance "$runtime_dir/pipelines/bindplane"
   for type in $(cases_for bindplane); do
     run_command_on_ec2_instance "sudo cp /home/ubuntu/bindplane/$type.yaml /opt/observiq-otel-collector/config.yaml"
@@ -383,7 +383,7 @@ function run_bindplane_benchmark() {
 function run_fluentd_benchmark() {
   echo "Running Fluentd benchmark..."
   echo "Installing Fluentd agent..."
-  run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_fluentd.sh"
+  AGENT_ENV=$(resolve_agent_version fluentd) run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_fluentd.sh"
   upload_folder_to_ec2_instance "$runtime_dir/pipelines/fluentd"
   for type in $(cases_for fluentd); do
     run_command_on_ec2_instance "sudo cp /home/ubuntu/fluentd/$type.conf /etc/fluent/fluentd.conf"
@@ -393,9 +393,19 @@ function run_fluentd_benchmark() {
   done
 }
 
+function run_logstash_benchmark() {
+  AGENT_ENV=$(resolve_agent_version logstash) run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_logstash.sh"
+  upload_folder_to_ec2_instance "$runtime_dir/pipelines/logstash"
+  for type in $(cases_for logstash); do
+    run_command_on_ec2_instance "sudo cp /home/ubuntu/logstash/$type.conf /etc/logstash/logstash.conf; sudo -u logstash /opt/logstash/bin/logstash --path.data /tmp/logstash-config-test --path.logs /tmp/logstash-config-test/logs --config.test_and_exit -f /etc/logstash/logstash.conf"
+    for BENCHMARK_MODE in capacity; do
+      trigger_benchmark logstash "$type"
+    done
+  done
+}
 
 function run_vector_benchmark() {
-  run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_vector.sh"
+  AGENT_ENV=$(resolve_agent_version vector) run_scripts_on_ec2_instance "$runtime_dir/scripts/install_agent_vector.sh"
   upload_folder_to_ec2_instance "$runtime_dir/pipelines/vector"
   for type in $(cases_for vector); do
     run_command_on_ec2_instance "sudo cp /home/ubuntu/vector/$type.yaml /etc/vector/vector.yaml; sudo /usr/local/bin/vector validate --skip-healthchecks /etc/vector/vector.yaml"
@@ -442,6 +452,7 @@ function generate_versions_csv() {
       fluentd) command='/opt/fluent/bin/fluentd --version' ;;
       vector) command='/usr/local/bin/vector --version' ;;
       fluentbit) command='/opt/fluent-bit/bin/fluent-bit --version' ;;
+      logstash) command='sudo -u logstash /opt/logstash/bin/logstash --version' ;;
     esac
     version=$(ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o StrictHostKeyChecking=no -i "$git_root/aws_resources/ec2-benchmark-key.pem" "ubuntu@$INSTANCE_IP" "$command" 2>/dev/null | head -1) || version=unknown
     version=${version//\"/\"\"}
@@ -478,5 +489,6 @@ maybe_run fluentd run_fluentd_benchmark
 maybe_run vector run_vector_benchmark
 maybe_run fluentbit run_fluentbit_benchmark
 maybe_run bindplane run_bindplane_benchmark
+maybe_run logstash run_logstash_benchmark
 download_benchmark_results
 generate_versions_csv

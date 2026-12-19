@@ -7,8 +7,6 @@ sources:
       codec: json
     framing:
       method: bytes
-    acknowledgements:
-      enabled: false
 enrichment_tables:
   locations:
     type: file
