@@ -4,7 +4,7 @@ A successor to [edgedelta/benchmark](https://github.com/edgedelta/benchmark). Co
 
 Initial results: [20260914-083749](https://github.com/edgedelta/pipeline-performance-bench/releases/tag/20260914-083749) — seven agents, 26 measured scenarios, raw logs, recorded versions, source provenance, report, and checksums. The four Rust scenarios recorded HTTP errors; their measured values and error counts are shown explicitly and excluded from rankings.
 
-The harness retains the EC2/S3 setup and now uses the Rust load generator for both fixed-rate resource measurements and best sustained throughput. Every measurement uses 256 workers, the same immutable JSON corpus, a global rate limiter and a 60-second measurement window. The workflow runs up to eight agents concurrently on separate Ubuntu 24.04 `c8i.2xlarge` instances, each with isolated AWS resources. Cases and tiers run sequentially within each agent job. A direct `run.sh` invocation remains sequential on one instance. The workflow runs daily and supports manual dispatch; complete validated suites publish dated releases.
+The harness retains the EC2/S3 setup and now uses the Rust load generator for both fixed-rate resource measurements and best sustained throughput. Every measurement uses 256 workers, the same immutable JSON corpus, a global rate limiter and a 60-second measurement window. The workflow runs up to eight agents concurrently on separate Ubuntu 24.04 `c8i.2xlarge` instances, each with isolated AWS resources. Cases and tiers run sequentially within each agent job. A direct `run.sh` invocation remains sequential on one instance. The workflow runs weekly and supports manual dispatch; complete validated suites publish dated releases.
 
 | Agent selector | Agent | Pass-through | Filter | Mask | CSV lookup |
 |---|---|---|---|---|---|
@@ -38,7 +38,7 @@ Agent source stays in its own repository; proprietary agent code and credentials
 
 - Go source: `../edgedelta` (the existing `/Users/yildiz/workspace/gocode/src/github.com/edgedelta/edgedelta` checkout). By default the inherited installer uses the candidate release. Set `ED_BINARY` to an existing Linux/amd64 agent binary from that checkout to replace the installed executable before timing. The Go agent still needs its cloud pipeline credentials.
 - Rust defaults to the latest stable Linux/amd64 release from `release.edgedelta.com/red`, verified against its published SHA-256. Set `RED_VERSION` to pin a stable version, or `RED_BINARY` to supply a prebuilt executable. Source compilation is opt-in with `RED_BUILD_FROM_SOURCE=1` and `RED_SRC_DIR` (default `../red`). Rust loads the local YAML config.
-- Agents resolve their current installation versions on every run; `versions.csv` records the actual version of each selected agent. See Daily releases below for the channel used by each vendor.
+- Agents resolve their current installation versions on every run; `versions.csv` records the actual version of each selected agent. See Weekly releases below for the channel used by each vendor.
 
 Reuse the same environment variables as the existing benchmark:
 
@@ -90,7 +90,7 @@ Incomplete evidence, missing probes and service restarts block publication. Meas
 
 Filter drops events whose `pii.color` is `Green`. Lookup matches `pii.ipv4` against the shared CSV's `ipv4` column and emits `region`/`env`, with miss defaults. Vector uses an indexed enrichment table; Fluent Bit loads the bundled simple unquoted CSV once in Lua. Mask uses the inherited nine regexes in Vector. Inherited vendor implementations vary in which fields they scan. New results are not directly interchangeable with old published results: lookup wiring was corrected in this successor.
 
-The `site/` chart viewer is published to GitHub Pages by `.github/workflows/publish-pages.yml` after each successful benchmark workflow run, on release publication, or manually. It rebuilds `data/history.json` from every release's `data.json`, keeping only the summary fields the page reads and skipping the earlier Go-loadgen `best-tier` releases, which are not comparable. The default **By tier** view shows logs/sec per core, logs/sec per MB, CPU cores, memory or logs/sec reached at a chosen load (Highest = 125k down to Lowest = 10k logs/sec), best result on the left. Agents that fell short of that load are drawn as dashed bars showing what they reached. **Trend** plots the same metric and load for one scenario across daily runs, marking agent version changes. Views are linkable, e.g. `?view=trend&metric=cpu&tier=2&scenario=1` (tier index 0 = lowest load). To build the same page locally:
+The `site/` chart viewer is published to GitHub Pages by `.github/workflows/publish-pages.yml` after each successful benchmark workflow run, on release publication, or manually. It rebuilds `data/history.json` from every release's `data.json`, keeping only the summary fields the page reads and skipping the earlier Go-loadgen `best-tier` releases, which are not comparable. The default **By tier** view shows logs/sec per core, logs/sec per MB, CPU cores, memory or logs/sec reached at a chosen load (Highest = 125k down to Lowest = 10k logs/sec), best result on the left. Agents that fell short of that load are drawn as dashed bars showing what they reached. **Trend** plots the same metric and load for one scenario across scheduled runs, marking agent version changes. Views are linkable, e.g. `?view=trend&metric=cpu&tier=2&scenario=1` (tier index 0 = lowest load). To build the same page locally:
 
 ```bash
 tools/build_pages.sh /tmp/bench-site
@@ -119,23 +119,23 @@ Docker smoke tests validate all Vector/Fluent Bit production configs without AWS
 
 ## GitHub Actions
 
-`validate.yml` runs local checks and Docker smoke tests. `benchmark.yml` runs daily and supports manual dispatch. Full successful suites publish dated GitHub releases; all runs upload available artifacts. It does not update Pages or the website.
+`validate.yml` runs local checks and Docker smoke tests. `benchmark.yml` runs weekly and supports manual dispatch. Full successful suites publish dated GitHub releases; all runs upload available artifacts. It does not update Pages or the website.
 
 Configure the original secret names in the new repository (or grant it access to the existing organization secrets): `AWS_BEDROCK_ROLE`, the selected vendor credentials above, for the selected agents. Released RED binaries require no private checkout credentials. GitHub does not expose existing repository secret values for copying. AWS OIDC trust must explicitly permit the new repository, and the workflow uses two-hour sessions and refreshes AWS credentials before infrastructure cleanup. The initial release used [a temporary workflow in the existing benchmark repository](https://github.com/edgedelta/benchmark/actions/runs/34809968062), reusing its secrets and OIDC trust. Temporary read-only checkout access and the bootstrap branch were removed after publication. Inputs are passed through environment variables and validated before use.
 
 Reference docs: [Vector HTTP](https://vector.dev/docs/reference/configuration/sources/http_server/), [Vector S3](https://vector.dev/docs/reference/configuration/sinks/aws_s3/), [Fluent Bit S3](https://docs.fluentbit.io/manual/data-pipeline/outputs/s3), [Fluent Bit Lua](https://docs.fluentbit.io/manual/data-pipeline/filters/lua).
 
-## Daily releases
+## Weekly releases
 
-The benchmark workflow runs daily at **09:17 UTC**. Each agent gets a separate
+The benchmark workflow runs weekly, on Mondays at **09:17 UTC**. Each agent gets a separate
 EC2 instance, and all eight jobs run concurrently. Each complete validated full suite
 publishes a new UTC-dated release, including the measured versions, report,
 raw logs, provenance, and verified checksums. Previous releases remain intact.
 Partial manual runs produce workflow artifacts only. Invalid, incomplete and generator-limited runs do not publish
 as complete suites; measured capacity limits remain visible without claiming target attainment; AWS teardown still runs for each agent.
 
-To switch to Mondays, change `.github/workflows/benchmark.yml` from
-`17 9 * * *` to `17 9 * * 1`. GitHub schedules use UTC and may start late.
+To go back to daily runs, change `.github/workflows/benchmark.yml` from
+`17 9 * * 1` to `17 9 * * *`. GitHub schedules use UTC and may start late.
 
 Each logs run installs fresh agents using these channels:
 
@@ -177,11 +177,11 @@ The static site has separate `/logs/`, `/metrics/` and `/traces/` routes with sh
 
 Saved OTLP datasets and provenance live in [`data/otlp`](data/otlp/README.md). Historical configs, logs, profiles and generated previews are retained in the linked downloadable evidence archive.
 
-### Daily logs, metrics and traces
+### Weekly logs, metrics and traces
 
-The daily and manual `Pipeline performance bench` workflow runs all three signals in parallel after building the Rust generators and resolving one qualified Rust candidate. Logs retain eight isolated vendor jobs. Metrics and traces each have three parallel vendor jobs (Rust, OTel and Bindplane), for six OTLP jobs total. Every job uses its own agent, generator and sink hosts; scenarios and loads run sequentially within each vendor job. The report requires every vendor shard and validates matching build provenance before combining results. Metrics use 1k/2k/4k/8k requests/sec and traces use 100/200/300/500, both with 512 items/request and one 60-second trial per case.
+The weekly and manual `Pipeline performance bench` workflow runs all three signals in parallel after building the Rust generators and resolving one qualified Rust candidate. Logs retain eight isolated vendor jobs. Metrics and traces each have three parallel vendor jobs (Rust, OTel and Bindplane), for six OTLP jobs total. Every job uses its own agent, generator and sink hosts; scenarios and loads run sequentially within each vendor job. The report requires every vendor shard and validates matching build provenance before combining results. Metrics use 1k/2k/4k/8k requests/sec and traces use 100/200/300/500, both with 512 items/request and one 60-second trial per case.
 
-A manual full run on a PR branch runs the same workloads and saves review artifacts without publishing releases or Pages. The short profile reduces logs to their validation cases and OTLP to the lowest tier with ten-second trials. On main, full runs publish log results and a checksum-verified OTLP pair with raw evidence. Pages loads the latest published OTLP pair, falling back to the saved datasets only until the first daily pair exists. Invalid/missing cases prevent OTLP publication; measured capacity shortfalls remain visible.
+A manual full run on a PR branch runs the same workloads and saves review artifacts without publishing releases or Pages. The short profile reduces logs to their validation cases and OTLP to the lowest tier with ten-second trials. On main, full runs publish log results and a checksum-verified OTLP pair with raw evidence. Pages loads the latest published OTLP pair, falling back to the saved datasets only until the first published pair exists. Invalid/missing cases prevent OTLP publication; measured capacity shortfalls remain visible.
 
 Each cloud job refreshes AWS credentials and destroys its own resources even after failure. Trigger before merge with `gh workflow run benchmark.yml --ref <branch> -f profile=full`, then inspect all log shards, both OTLP jobs, the combined reports and cleanup before merging.
 

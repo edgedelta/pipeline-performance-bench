@@ -183,7 +183,7 @@ billable daily suite and publishes a dated release only if validation passes:
 gh workflow run benchmark.yml --repo edgedelta/pipeline-performance-bench --ref main
 ```
 
-The existing daily 09:17 UTC schedule, latest agent installation channels and
+The existing weekly Monday 09:17 UTC schedule, latest agent installation channels and
 eight-agent parallelism are preserved. The job allows 120 minutes for provisioning,
 installation and both workloads; timeout/failure still triggers cleanup, with
 refreshed AWS credentials. The extended suite duration has not been measured in
